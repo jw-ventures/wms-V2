@@ -68,6 +68,24 @@ class EpicorClient {
     return EpicorUser(user, (row['Name'] as String?) ?? user, (row['CurComp'] as String?) ?? '', comps, groups: groups);
   }
 
+  /// Security group → role mapping, kept in Epicor so the team edits it in
+  /// User Codes Maintenance (code type [roleCodeType]: Code ID = security
+  /// group ID, Description = worker | supervisor | manager | gate).
+  /// No rows, or Epicor unreachable, means everyone is a worker.
+  static const roleCodeType = 'WMSROLE';
+
+  Future<Map<String, String>> roleGroups() async {
+    try {
+      final j = await get("/api/v1/Ice.BO.UserCodesSvc/UDCodes?\$filter=CodeTypeID eq '$roleCodeType' and IsActive eq true&\$select=CodeID,CodeDesc");
+      return {
+        for (final r in (j['value'] as List?) ?? const [])
+          if (EpicorUser.roles.contains((r['CodeDesc'] as String? ?? '').trim().toLowerCase())) r['CodeID'] as String: (r['CodeDesc'] as String).trim().toLowerCase(),
+      };
+    } on EpicorError {
+      return const {};
+    }
+  }
+
   Future<List<Plant>> plants(List<String> companies, {String asCompany = ''}) async {
     final where = companies.map((c) => "Company = '${c.replaceAll("'", "''")}'").join(' or ');
     final j = await get('/api/v1/Ice.BO.PlantSvc/GetList?whereClause=${Uri.encodeComponent(where)}&pageSize=0&absolutePage=0', company: asCompany);
@@ -136,11 +154,14 @@ class EpicorUser {
   final List<Company> companies;
   final List<String> groups; // Epicor security groups (UserFile.GroupList, '~'-separated)
 
-  /// Epicor security group → app role. Highest role wins; no match = worker.
-  // Placeholder group IDs until IT confirms the real ones.
-  static const roleGroups = {'WMS_MGR': 'manager', 'WMS_SUP': 'supervisor', 'WMS_GATE': 'gate'};
+  /// Highest first: a user in several mapped groups gets the strongest role.
+  static const roles = ['manager', 'supervisor', 'gate', 'worker'];
 
-  String get role => roleGroups.entries.where((e) => groups.contains(e.key)).map((e) => e.value).firstOrNull ?? 'worker';
+  /// [map] comes from [EpicorClient.roleGroups] (Epicor User Codes), never from code.
+  String roleFrom(Map<String, String> map) {
+    final mine = {for (final g in groups) ?map[g]};
+    return roles.firstWhere(mine.contains, orElse: () => 'worker');
+  }
 }
 
 class Company {

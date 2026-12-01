@@ -30,11 +30,13 @@ void main() {
     expect(store.checkPin('4321'), isFalse);
   });
 
-  test('role from Epicor security groups: highest wins, none = worker', () {
+  test('role from Epicor security groups via the team-edited map: highest wins, none = worker', () {
+    const map = {'G_GATE': 'gate', 'G_SUP': 'supervisor', 'G_MGR': 'manager'};
     EpicorUser u(List<String> g) => EpicorUser('U', 'U', 'JWL', const [], groups: g);
-    expect(u(['MFG', 'WMS_GATE']).role, 'gate');
-    expect(u(['WMS_SUP', 'WMS_MGR']).role, 'manager');
-    expect(u(['MFG']).role, 'worker');
+    expect(u(['MFG', 'G_GATE']).roleFrom(map), 'gate');
+    expect(u(['G_SUP', 'G_MGR']).roleFrom(map), 'manager');
+    expect(u(['MFG']).roleFrom(map), 'worker');
+    expect(u(['G_SUP']).roleFrom(const {}), 'worker'); // nothing set up in Epicor yet
   });
 
   test('Epicor password encryption gives one 1024-bit RSA block, random each time', () {
