@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import '../features/picking/picking_repo.dart';
-import 'epicor/friendly_error.dart';
 import 'queue.dart';
 
 /// In-memory sample data for every screen that has no backend yet
@@ -142,45 +140,17 @@ class MockRepo extends ChangeNotifier {
 
   Task byId(String id) => tasks.firstWhere((t) => t.id == id);
 
-  // ---- real data (set in main when Epicor is available)
-  PickingRepo? picking;
+  /// The real offline queue (null in tests and sample mode); P02 lists it.
   OfflineQueue? queue;
-  String? error; // last refresh failure, shown on Home/Tasks
 
-  /// Replaces sample picks with the user's real Epicor picks.
-  Future<void> refresh() async {
-    if (picking == null) return;
-    try {
-      final real = await picking!.tasks();
-      tasks.removeWhere((t) => t.type == TaskType.pick);
-      tasks.insertAll(0, real);
-      error = null;
-    } catch (e) {
-      error = friendly(e);
-    }
+  /// Swaps sample picks for real ones (HomeBloc does the loading).
+  void replacePicks(List<Task> real) {
+    tasks.removeWhere((t) => t.type == TaskType.pick);
+    tasks.insertAll(0, real);
     notifyListeners();
   }
 
-  /// Posts a finished task. Real picks go through the offline queue (saved
-  /// first, then sent); returns Epicor's message if a line was refused.
-  /// Sample tasks just flip state.
-  Future<String?> post(Task t) async {
-    final real = t.lines.any((l) => l.rowId != null);
-    if (!real || queue == null) {
-      online ? t.posted = true : t.queued = true;
-      notifyListeners();
-      return null;
-    }
-    for (final l in t.lines.where((l) => !l.skipped && l.done > 0)) {
-      await queue!.add('pick', '${t.id} · line ${l.no} · ${l.part}', PickingRepo.job(t, l));
-    }
-    final left = await queue!.jobsFor(t.id);
-    final failed = left.where((j) => j.status == 'failed').toList();
-    t.queued = left.isNotEmpty;
-    t.posted = left.isEmpty;
-    notifyListeners();
-    return failed.isEmpty ? null : failed.first.error;
-  }
+  void changed() => notifyListeners();
 
   static const team = [
     Person('Priya S.', 'PS', 'Supervisor', 'C1–C3', 'Free', supervisor: true),

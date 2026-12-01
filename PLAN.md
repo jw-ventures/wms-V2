@@ -28,6 +28,11 @@ lib/
 ```
 One repo per feature talking to `EpicorClient`; no interface layers unless a second implementation appears.
 
+**As built (2026-12-01):** event-based Blocs only (no Cubits). Each feature owns its logic:
+`features/<name>/bloc/` (`<name>_bloc.dart` + `_event.dart` + `_state.dart` as `part`s), `data/` (Epicor repo), `view/` (screens).
+Blocs: auth (Session, Login, Forgot, ChangePassword), enrol, onboarding, home (load + post), task_run. `core/` holds the
+Epicor client, session store, offline queue and theme; `widgets/` holds the shared design-system widgets.
+
 ## Packages (proposed)
 flutter_bloc, equatable, go_router, dio, flutter_secure_storage, mobile_scanner, intl/flutter_localizations,
 and one local store for the offline queue (drift or hive — to decide).

@@ -8,25 +8,26 @@ import 'package:provider/provider.dart';
 import 'core/epicor/epicor_client.dart';
 import 'core/mock.dart';
 import 'core/queue.dart';
-import 'features/picking/picking_repo.dart';
-import 'core/session_cubit.dart';
+import 'features/picking/data/picking_repo.dart';
+import 'features/auth/bloc/session_bloc.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
-import 'features/auth/auth_screens.dart';
-import 'features/comms/comms_screens.dart';
-import 'features/enrol/enrol_cubit.dart';
-import 'features/enrol/enrol_screens.dart';
-import 'features/home/home_screens.dart';
-import 'features/hub/hub_screens.dart';
-import 'features/me/me_screens.dart';
-import 'features/modules/gate_lookup.dart';
-import 'features/modules/inbound.dart';
-import 'features/modules/inventory.dart';
-import 'features/modules/outbound.dart';
-import 'features/modules/pack.dart';
-import 'features/onboarding/onboarding_screen.dart';
-import 'features/shift/shift_screens.dart';
-import 'features/task_run/task_run_screens.dart';
+import 'features/auth/view/auth_screens.dart';
+import 'features/comms/view/comms_screens.dart';
+import 'features/enrol/bloc/enrol_bloc.dart';
+import 'features/enrol/view/enrol_screens.dart';
+import 'features/home/bloc/home_bloc.dart';
+import 'features/home/view/home_screens.dart';
+import 'features/hub/view/hub_screens.dart';
+import 'features/me/view/me_screens.dart';
+import 'features/modules/view/gate_lookup.dart';
+import 'features/modules/view/inbound.dart';
+import 'features/modules/view/inventory.dart';
+import 'features/modules/view/outbound.dart';
+import 'features/modules/view/pack.dart';
+import 'features/onboarding/view/onboarding_screen.dart';
+import 'features/shift/view/shift_screens.dart';
+import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
@@ -41,9 +42,8 @@ class WmsApp extends StatefulWidget {
 }
 
 class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
-  late final SessionCubit _session = SessionCubit(widget.store, widget.epicor);
+  late final SessionBloc _session = SessionBloc(widget.store, widget.epicor);
   late final MockRepo _repo = MockRepo()
-    ..picking = widget.picking
     ..queue = widget.queue;
   late final GoRouter _router = buildRouter(_session, _repo);
   // ponytail: a 1-minute retry timer instead of a connectivity plugin; add one if battery matters.
@@ -64,9 +64,9 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused) _session.paused();
+    if (s == AppLifecycleState.paused) _session.add(const AppPaused());
     if (s == AppLifecycleState.resumed) {
-      _session.resumed();
+      _session.add(const AppResumed());
       _flush();
     }
   }
@@ -90,7 +90,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
           child: MultiBlocProvider(
             providers: [
               BlocProvider.value(value: _session),
-              BlocProvider(create: (_) => EnrolCubit(widget.store, widget.epicor)),
+              BlocProvider(create: (_) => EnrolBloc(widget.store, widget.epicor)),
+              BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -100,7 +101,7 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
 
 /// Every route decision comes from [SessionState]:
 /// not enrolled → /enrol · no shift → /login · locked → /unlock · no PIN → onboarding/set-pin · else the app.
-GoRouter buildRouter(SessionCubit session, MockRepo repo) => GoRouter(
+GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
       initialLocation: '/home',
       refreshListenable: _StreamListenable(session.stream),
       redirect: (context, st) {
@@ -110,7 +111,7 @@ GoRouter buildRouter(SessionCubit session, MockRepo repo) => GoRouter(
         if (!s.enrolled) return under('/enrol') ? null : '/enrol';
         if (!s.inShift) return under('/login') || under('/forgot') || under('/change-password') ? null : '/login';
         if (s.locked) return under('/unlock') || under('/end-shift') ? null : '/unlock';
-        if (!s.hasPin) return under('/onboarding') || under('/set-pin') ? null : '/set-pin';
+        if (!s.hasPin) return under('/onboarding') || under('/set-pin') ? null : (s.onboarded ? '/set-pin' : '/onboarding');
         if (under('/enrol') || under('/login') || under('/unlock') || under('/onboarding')) return '/home';
         return null;
       },

@@ -5,32 +5,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
-import 'package:jwl_wms/core/session_cubit.dart';
+import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
+import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/core/theme.dart';
-import 'package:jwl_wms/features/task_run/task_run_cubit.dart';
+import 'package:jwl_wms/features/task_run/bloc/task_run_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
 class _Storage extends Mock implements FlutterSecureStorage {}
 
 void main() {
-  test('task run: wrong bin warns, right scans advance, short qty is reported, last line finishes', () {
+  test('task run: wrong bin warns, right scans advance, short qty is reported, last line finishes', () async {
     final t = Task('T-1', TaskType.pick, 'C3', '11:00', lines: [TaskLine(1, 'P1', 'd', 'C3-B-01-A', 5), TaskLine(2, 'P2', 'd', 'C3-B-02-A', 3)]);
-    final c = TaskRunCubit(t);
-    expect(c.state.qty, 5);
-    c.scan('C3-B-99-A');
-    expect(c.state.wrong, 'C3-B-99-A');
-    c.scan('c3-b-01-a'); // case-insensitive
-    expect((c.state.step, c.state.wrong), (RunStep.item, null));
-    c.scan('P1');
-    expect(c.state.step, RunStep.qty);
-    c.setQty(4);
-    c.confirmQty();
+    final b = TaskRunBloc(t);
+    Future<RunState> send(TaskRunEvent e) async {
+      b.add(e);
+      await Future<void>.delayed(Duration.zero);
+      return b.state;
+    }
+
+    expect(b.state.qty, 5);
+    expect((await send(const ItemScanned('C3-B-99-A'))).wrong, 'C3-B-99-A');
+    final s = await send(const ItemScanned('c3-b-01-a')); // case-insensitive
+    expect((s.step, s.wrong), (RunStep.item, null));
+    expect((await send(const ItemScanned('P1'))).step, RunStep.qty);
+    await send(const QtyChanged(4));
+    final n = await send(const QtyConfirmed());
     expect(t.lines[0].problem, 'Short 1');
-    expect((c.state.line, c.state.step, c.state.qty), (1, RunStep.bin, 3));
-    c.skip();
-    expect(c.state.finished, isTrue);
+    expect((n.line, n.step, n.qty), (1, RunStep.bin, 3));
+    expect((await send(const LineSkipped())).finished, isTrue);
+    await b.close();
   });
 
   // Every screen builds at phone size without throwing or overflowing.
@@ -58,12 +63,13 @@ void main() {
       await store.savePrefs('JWL166', const UserPrefs(onboarded: true, tipsSeen: true));
       final epicor = EpicorClient(store);
       final repo = MockRepo()..role = role;
-      final router = buildRouter(SessionCubit(store, epicor), repo);
+      final session = SessionBloc(store, epicor);
+      final router = buildRouter(session, repo);
       await tester.pumpWidget(MultiRepositoryProvider(
         providers: [RepositoryProvider.value(value: store), RepositoryProvider.value(value: epicor)],
         child: ChangeNotifierProvider.value(
           value: repo,
-          child: BlocProvider(create: (_) => SessionCubit(store, epicor), child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
+          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo))], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
       final bad = <String>[];

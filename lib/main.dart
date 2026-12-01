@@ -4,7 +4,7 @@ import 'app.dart';
 import 'core/epicor/epicor_client.dart';
 import 'core/queue.dart';
 import 'core/session_store.dart';
-import 'features/picking/picking_repo.dart';
+import 'features/picking/data/picking_repo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

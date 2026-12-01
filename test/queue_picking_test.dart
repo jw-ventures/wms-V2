@@ -4,7 +4,7 @@ import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/epicor/friendly_error.dart';
 import 'package:jwl_wms/core/queue.dart';
 import 'package:jwl_wms/core/session_store.dart';
-import 'package:jwl_wms/features/picking/picking_repo.dart';
+import 'package:jwl_wms/features/picking/data/picking_repo.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Epicor extends Mock implements EpicorClient {}

@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
-import 'package:jwl_wms/core/session_cubit.dart';
+import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
+import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
@@ -25,11 +26,12 @@ void main() {
     when(() => e.me(any())).thenAnswer((_) async => const EpicorUser('JWL166', 'Ravi K.', 'JWL', [Company('JWL', 'JWL', 'Padegh')]));
     when(() => e.plants(any())).thenAnswer((_) async => const [Plant('JWL', 'Padegh', 'Padeghar')]);
     when(() => e.roleGroups()).thenAnswer((_) async => const {});
-    final session = SessionCubit(store, e);
-    final router = buildRouter(session, MockRepo());
+    final session = SessionBloc(store, e);
+    final repo = MockRepo();
+    final router = buildRouter(session, repo);
     await tester.pumpWidget(MultiRepositoryProvider(
       providers: [RepositoryProvider<SessionStore>.value(value: store), RepositoryProvider<EpicorClient>.value(value: e)],
-      child: ChangeNotifierProvider.value(value: MockRepo(), child: BlocProvider.value(value: session, child: MaterialApp.router(routerConfig: router))),
+      child: ChangeNotifierProvider.value(value: repo, child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo))], child: MaterialApp.router(routerConfig: router))),
     ));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/login');
