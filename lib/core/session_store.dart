@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:pointycastle/digests/sha256.dart';
+
+/// Everything the device remembers, in Android encrypted storage.
+/// Loaded once at start so the router can read it synchronously.
+class SessionStore {
+  SessionStore([FlutterSecureStorage? s]) : _s = s ?? const FlutterSecureStorage();
+  final FlutterSecureStorage _s;
+
+  Enrolment? enrolment;
+  Shift? shift;
+  final Map<String, UserPrefs> _prefs = {};
+  bool locked = false;
+
+  Future<void> load() async {
+    enrolment = Enrolment.tryParse(await _s.read(key: 'enrolment'));
+    shift = Shift.tryParse(await _s.read(key: 'shift'));
+    final p = await _s.read(key: 'prefs');
+    if (p != null) (jsonDecode(p) as Map).forEach((k, v) => _prefs[k as String] = UserPrefs.fromJson(v as Map));
+    locked = shift?.pinHash != null; // a cold start mid-shift asks for the PIN
+  }
+
+  Future<void> saveEnrolment(Enrolment e) async => _s.write(key: 'enrolment', value: jsonEncode((enrolment = e).toJson()));
+
+  Future<void> startShift(Shift s) async => _s.write(key: 'shift', value: jsonEncode((shift = s).toJson()));
+
+  /// Password stays only for the shift so an expired token can be renewed
+  /// after a long PIN lock; [endShift] wipes it.
+  Future<void> keepPassword(String p) => _s.write(key: 'shift_pw', value: p);
+  Future<String?> password() => _s.read(key: 'shift_pw');
+
+  Future<void> setPin(String pin) async {
+    final salt = base64.encode(List.generate(16, (_) => Random.secure().nextInt(256)));
+    await startShift(shift!.copyWith(pinSalt: salt, pinHash: _hash(pin, salt)));
+  }
+
+  bool checkPin(String pin) => shift?.pinHash != null && _hash(pin, shift!.pinSalt!) == shift!.pinHash;
+
+  Future<void> endShift() async {
+    shift = null;
+    locked = false;
+    await _s.delete(key: 'shift');
+    await _s.delete(key: 'shift_pw');
+  }
+
+  UserPrefs prefs(String user) => _prefs[user] ?? const UserPrefs();
+  Future<void> savePrefs(String user, UserPrefs p) async {
+    _prefs[user] = p;
+    await _s.write(key: 'prefs', value: jsonEncode(_prefs.map((k, v) => MapEntry(k, v.toJson()))));
+  }
+
+  static String _hash(String pin, String salt) =>
+      base64.encode(SHA256Digest().process(utf8.encode('$salt:$pin')));
+}
+
+/// What the IT setup QR fills in (design screens 01–02).
+class Enrolment {
+  const Enrolment({required this.server, required this.company, required this.plant, this.plantName = '', this.site = '', this.deviceId = ''});
+  final String server, company, plant, plantName, site, deviceId;
+
+  String get host => Uri.tryParse(server)?.host ?? server;
+
+  Map<String, dynamic> toJson() => {'server': server, 'company': company, 'plant': plant, 'plantName': plantName, 'site': site, 'deviceId': deviceId};
+
+  static Enrolment? tryParse(String? s) {
+    if (s == null) return null;
+    try {
+      final j = jsonDecode(s) as Map;
+      final e = Enrolment(
+        server: (j['server'] as String).replaceAll(RegExp(r'/+$'), ''),
+        company: j['company'] as String,
+        plant: j['plant'] as String,
+        plantName: (j['plantName'] as String?) ?? '',
+        site: (j['site'] as String?) ?? '',
+        deviceId: (j['deviceId'] as String?) ?? '',
+      );
+      return Uri.tryParse(e.server)?.scheme == 'https' && e.company.isNotEmpty && e.plant.isNotEmpty ? e : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class Shift {
+  const Shift({required this.user, required this.name, required this.started, this.pinHash, this.pinSalt});
+  final String user, name;
+  final DateTime started;
+  final String? pinHash, pinSalt;
+
+  Shift copyWith({String? pinHash, String? pinSalt}) => Shift(user: user, name: name, started: started, pinHash: pinHash ?? this.pinHash, pinSalt: pinSalt ?? this.pinSalt);
+  Map<String, dynamic> toJson() => {'user': user, 'name': name, 'started': started.toIso8601String(), 'pinHash': pinHash, 'pinSalt': pinSalt};
+  static Shift? tryParse(String? s) {
+    if (s == null) return null;
+    final j = jsonDecode(s) as Map;
+    return Shift(user: j['user'], name: j['name'], started: DateTime.parse(j['started']), pinHash: j['pinHash'], pinSalt: j['pinSalt']);
+  }
+}
+
+/// Per-user, per-device. `onboarded` decides whether login goes to onboarding.
+/// `noticeAcceptedAt` is the DPDP consent record (local until a backend exists).
+class UserPrefs {
+  const UserPrefs({this.onboarded = false, this.lang = 'en', this.shiftName = '', this.zone = '', this.noticeAcceptedAt});
+  final bool onboarded;
+  final String lang, shiftName, zone;
+  final String? noticeAcceptedAt;
+
+  UserPrefs copyWith({bool? onboarded, String? lang, String? shiftName, String? zone, String? noticeAcceptedAt}) => UserPrefs(
+      onboarded: onboarded ?? this.onboarded,
+      lang: lang ?? this.lang,
+      shiftName: shiftName ?? this.shiftName,
+      zone: zone ?? this.zone,
+      noticeAcceptedAt: noticeAcceptedAt ?? this.noticeAcceptedAt);
+  Map<String, dynamic> toJson() => {'onboarded': onboarded, 'lang': lang, 'shiftName': shiftName, 'zone': zone, 'noticeAcceptedAt': noticeAcceptedAt};
+  factory UserPrefs.fromJson(Map j) =>
+      UserPrefs(onboarded: j['onboarded'] ?? false, lang: j['lang'] ?? 'en', shiftName: j['shiftName'] ?? '', zone: j['zone'] ?? '', noticeAcceptedAt: j['noticeAcceptedAt']);
+}

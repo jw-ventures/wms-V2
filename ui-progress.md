@@ -1,0 +1,125 @@
+# JWL WMS v2 — UI progress
+
+- **Canvas:** https://claude.ai/artifact/NKXn2gouqRgJiwn4YscKVs
+- **Design system:** https://claude.ai/artifact/5rUP4osSmnLQR2imc6qkpR ("JWL WMS v2 design system"), installed on the canvas as `ds/jwlwms`.
+  - Light theme only.
+  - 9 components: Button, ScanBar, BinTiles, ProgressSegments, ItemCard, QtyStepper, Banner, Chip, BottomNav.
+  - BottomNav is defined from the brief and needs confirming on the Home screen.
+- **Hero screen:** S20 Task execution
+- **Current round:** Done. Phase 3 is complete (see the end of this file).
+- **Rollout log:**
+  - S04 Login: **L3 Refined picked** (closest to A3: grouped field card, same header pattern).
+  - S05 Forgot password, S03 Enrolment confirm, S06 Request sent, S07 Change password, S08 Set PIN: done (supporting screens, one version each).
+  - New shared component `PinPad` (used by S08 and later S09).
+  - S02 Enrolment: **E2 Status board picked**. S03 confirm now uses the same filled board ("READY TO ENROL", plant highlighted in signal).
+  - **New pattern:** the black "status board" (ink panel, label rows with hairlines, mono values) is used for device status and shift summaries. Add it to the system as a component.
+  - Clickable in Play: S02 → S03 → Login → Set PIN; Login → Forgot password → Request sent → Login.
+  - S09 PIN unlock: **P2 Shift board picked**.
+  - S10 End shift: done (supporting). Uses the status board plus an unsynced-work warning.
+  - Onboarding supporting screens done:
+    - S11 Intro (one `Intro` template, 3 slides)
+    - S12 Permissions (one `Permission` template, 4 steps: camera, location and nearby devices, microphone, notifications)
+    - S14 Profile
+  - S13 Monitoring notice: **N2 Record board picked**. The status board is now the app's signature pattern; it was picked for S02, S09 and S13.
+  - New shared component `NavBar`: role-based, with Scan raised in the centre and a badge. This is the first drawn version of the system's BottomNav.
+  - S16 Home: **H2 Your board picked** (departure-board home: shift stats plus task rows, with the current task as an orange NOW row).
+  - S15 Guided first task: done (supporting). Tip 1 of 3 over H2. The ring position is a tweak (`rowTop`) in case it needs nudging.
+  - S18 Start new work: done (supporting). Grouped as Inbound / Outbound / Inventory / Gate / Look up, with a "just scan" hint.
+  - S17 Tasks queue: **Q2 Full board picked**.
+  - S22 Success: done (supporting). Board summary plus the next task as an orange NOW row. A `state` tweak switches between posted and queued offline.
+  - S19 Scan result: **R2 Item board picked**.
+  - S21 Review & post: **V2 Line board picked**.
+  - S23 Error sheet: **X3 Light sheet picked**. It's a light bottom sheet with a danger header strip, "Do this instead" with the fix bin as tiles, and a call button next to the fix. Example used: the bin is locked by a running count.
+  - S24 Exception report: **E2 Context board picked**. The core worker flow is complete.
+- **Consistency check (done after S24):**
+  - **Fixed:**
+    - The task screen (A3) is wired in Play: Press trigger → Correct → Quantity → Review (V2) → Success. Report → Exception (E2).
+  - **Added to the design system:**
+    - StatusBoard, TextField, PinPad and Sheet components.
+    - The primary-button arrow rule (an arrow when moving on; centred when committing).
+    - The Hindi-echo rule (instruction screens only).
+    - The header pattern (back chevron vs. modal X).
+    - The field border rule (`muted`, not `line`).
+    - BottomNav marked approved.
+  - **Decided: keep the task screen's item card light.** Instruction screens stay calm on paper; the board is for facts and lists.
+- **Modules: decided one board version each, in batches of about 4, which you review and correct** (instead of 3 variations).
+  - Batch 1 done: M01 Pick list (route order, NOW row), M02 Group pick (scan a tote per order), M05 Receiving / ASNs, M06 ASN detail / GRN lines.
+  - Batch 2 done:
+    - M09 Put-away (pallet list with suggested bins)
+    - M10 Transfer (Location / Pallet / Ex-bond tabs; ex-bond adds bond and bill-of-entry rows; `type` tweak)
+    - M20 Part info (on hand / allocated / free, plus bins)
+    - M21 Stock status (bin or part search; status chips in paper, not signal, so each board has one signal)
+  - Batch 3 done:
+    - M11 Count list (blind)
+    - M11 RFID bin sweep (live tag counter, parts found, unexpected part as the orange row)
+    - M12 Count by hand / add item
+    - M13 Auditor (system vs. counted, differences only)
+    - Find item: RFID locator (10-bar strength meter, `strength` tweak, last-seen Wi-Fi zone)
+  - Batch 4 done:
+    - M03 Picked orders (to pack / packed / shipped)
+    - M14 Pack entry (scan a carton label)
+    - M15 Pack details (cartons, units, kg; seal carton)
+    - M16 Shipment checklist (5 required ticks: cartons, labels, weight, seal, loaded-vehicle photo)
+    - M04 Unpick (put back to bin, with reason)
+  - Placeholders: [Ship-to code]. Customer names (Acme Motors, Nova Pumps) are sample data.
+  - Batch 5 done:
+    - M17 Gate vehicle queue (gate-role nav)
+    - M18 Vehicle entry (coming in / collecting; plate, driver, seal scan, expected-delivery chips, 2 photos; Let in or Reject)
+    - M19 Reject / cancel (reasons, proof, supervisor told)
+  - **All modules M01–M21 are designed.**
+  - **Comms done (one version each):**
+    - C01 Team (orange "Call my supervisor" bar; people board with message and call buttons; status in words as well as dots)
+    - C02 Incoming call (task context shown; Answer, Decline, voice only)
+    - C02 In call (video with self view, the shared task card, 56px controls, 72px red end button)
+    - C03 Thread (task and photo cards, approval chip, quick replies, hold to talk)
+    - C04 Notifications (urgent task, broadcast, missed call, approval, sync)
+    - C05 Compose broadcast (audience chips with counts, voice note, urgent flag)
+  - **Supervisor and manager done (one version each):**
+    - H01 Shift Hub (stats plus a "Needs you" board; supervisor-role nav)
+    - H02 Live map (zone tiles by Wi-Fi, selected zone sheet with Assign and Call)
+    - H03 Approvals (short pick with photos; Approve / Reject / Call)
+    - H04 Assign task (nearest free first)
+    - H05 Devices (flagged: outside site, low battery, idle; Find device)
+    - H06 Manager KPIs (sample numbers, lines-per-hour bars; manager-role nav)
+  - **Me tab done:**
+    - P01 Profile (today stats, streak, plant, shift, zone, links, end shift)
+    - P02 Waiting to sync ("nothing is lost", one item needing attention, retry)
+    - P03 Settings (language, text size, sounds, vibration, speak instructions, alerts, change PIN)
+    - P04 Switch plant (supervisor; waits for unsynced work)
+    - P05 This device (ID, model, inputs, Wi-Fi, battery, version; send to IT; re-enrol)
+- **PHASE 3 COMPLETE.**
+  - "Approved screens" rows on the canvas: the 28-screen worker journey in order (AP01–AP28: enrol → login → onboarding → home → task → review → success / error / exception → PIN unlock → end shift). Each is a live import of the winning screen, clickable in Play.
+  - Modules, comms, supervisor and Me rows sit above as the single approved versions.
+- **Open items to hand to the build team:**
+  - Placeholders: plant, site and shift names; device ID and model; request ID; Epicor password rules and reference; retention period; HR / IT contact; worker and supervisor names; ship-to code; vehicle numbers; bond and bill-of-entry fields.
+  - To confirm:
+    - What each part of a bin code means (C3 / B / 32 / B)
+    - Shipment checklist items
+    - Gate entry fields
+    - Monitoring notice wording (HR / legal)
+  - Deferred in the design system: dark mode, 360dp rules, the `line` token contrast (1.5:1) for secondary buttons. (hub, live map, approvals, assign, devices, KPIs), Me P01–P05 (profile, sync queue, settings, switch plant, device).
+- **Sample IDs used:** supplier codes SUP-xxxx and vehicle number [Vehicle no.] are placeholders.
+  - S15 Guided first task: deferred until Home (S16) exists, because it's coach marks over Home.
+  - Clickable onboarding: Login → Intro 1–3 → Permissions 1–4 → Notice → Profile → Set PIN.
+  - Next: S16 Home · Next Up (key) + S15 coach marks, then S17 Tasks queue, S18 Start new work, S19 Scan result.
+- **Placeholders also waiting for values:** [Retention period], [HR / IT contact], shift names, zone list, worker names.
+- **Placeholders waiting for real values:** [Plant name], [Site], [Device ID], #[Request ID], Epicor password rules.
+- **New pattern:** text inputs are 64px tall with a 1.5px `muted` border, so they pass 3:1. The `line` token is too faint for fields.
+- **Round 3 applied:**
+  - Separate 72px Camera button.
+  - 56px Back and Call buttons.
+  - Labels at least 13px.
+  - An adaptive `BinTiles` component: splits the code at each dash, tiles sized 56px down to 36px, wraps for long codes, the last part highlighted. Real format: `C3-B-32-B`.
+  - 5 state artboards: correct, wrong, quantity, offline, first-time.
+- **RFID added:**
+  - S20 shows which inputs the device has: RFID + Barcode, Barcode only, or Camera only.
+  - New states: several RFID tags nearby (choose the right one); phone with camera only.
+  - Bulk read (cycle count and GRN) and the find-item locator are designed in the module rollout.
+- **Round 3 deferred (not approved):** dark mode, 360dp rules, focus ring.
+- **Open question:** what each part of a bin code means (e.g. C3 / B / 32 / B). Fixed labels were dropped until we know.
+
+## Picks
+| Round | Options | Picked | Why |
+|---|---|---|---|
+| 1 · Directions (S20) | A · Signal, B · Night Shift, C · Lanes | A · Signal | Huge bin code in tile form, readable in harsh light, scan-first |
+| 2 · Variations (S20) | A1 · Focus, A2 · Flap board, A3 · Refined | A3 · Refined | Calmest and most production-ready: 8-point grid, fixed-width numbers, split-flap seams, bilingual prompt |
