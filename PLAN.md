@@ -47,6 +47,15 @@ Enrol (QR, or IT sign-in + company/plant picker) → confirm plant → login (ch
 onboarding (3 intro, 4 permissions, monitoring notice, profile) → set PIN → home placeholder.
 Forgot password (mocked) → request sent. Change password (Epicor ChangePassword, encrypted). PIN unlock after 5 min idle. End shift.
 
+## Phases 2–4 — screens built on mock data
+All 69 design screens exist as Flutter screens. Data comes from `lib/core/mock.dart` (MockRepo) except login/plant
+lookups and Switch plant (Epicor). Role (worker / supervisor / manager / gate) is a test toggle in Settings until
+Epicor security groups are mapped. `test/screens_test.dart` builds every screen at 360 dp for all four roles.
+
+Still to wire: Epicor transactions per module (old app's WmsService endpoints), offline queue persistence,
+photo/video capture + AttachmentSvc, RFID/DataWedge SDKs, FCM alerts (JW-One project), Wi-Fi calls, backend for
+tasks/positions/devices.
+
 ## Open items
 - Setup QR format: placeholder JSON `{"server","company","plant","plantName","site"}`.
 - Manual set-up uses IT's Epicor sign-in instead of an "IT PIN" (no PIN source exists).

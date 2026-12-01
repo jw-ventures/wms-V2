@@ -25,6 +25,12 @@ class SessionStore {
 
   Future<void> saveEnrolment(Enrolment e) async => _s.write(key: 'enrolment', value: jsonEncode((enrolment = e).toJson()));
 
+  Future<void> clearEnrolment() async {
+    await endShift();
+    enrolment = null;
+    await _s.delete(key: 'enrolment');
+  }
+
   Future<void> startShift(Shift s) async => _s.write(key: 'shift', value: jsonEncode((shift = s).toJson()));
 
   /// Password stays only for the shift so an expired token can be renewed
@@ -102,18 +108,21 @@ class Shift {
 /// Per-user, per-device. `onboarded` decides whether login goes to onboarding.
 /// `noticeAcceptedAt` is the DPDP consent record (local until a backend exists).
 class UserPrefs {
-  const UserPrefs({this.onboarded = false, this.lang = 'en', this.shiftName = '', this.zone = '', this.noticeAcceptedAt});
-  final bool onboarded;
+  const UserPrefs({this.tipsSeen = false, this.role = 'worker', this.onboarded = false, this.lang = 'en', this.shiftName = '', this.zone = '', this.noticeAcceptedAt});
+  final bool onboarded, tipsSeen;
+  final String role; // worker | supervisor | manager | gate (mock until Epicor groups are mapped)
   final String lang, shiftName, zone;
   final String? noticeAcceptedAt;
 
-  UserPrefs copyWith({bool? onboarded, String? lang, String? shiftName, String? zone, String? noticeAcceptedAt}) => UserPrefs(
+  UserPrefs copyWith({bool? tipsSeen, String? role, bool? onboarded, String? lang, String? shiftName, String? zone, String? noticeAcceptedAt}) => UserPrefs(
+      tipsSeen: tipsSeen ?? this.tipsSeen,
+      role: role ?? this.role,
       onboarded: onboarded ?? this.onboarded,
       lang: lang ?? this.lang,
       shiftName: shiftName ?? this.shiftName,
       zone: zone ?? this.zone,
       noticeAcceptedAt: noticeAcceptedAt ?? this.noticeAcceptedAt);
-  Map<String, dynamic> toJson() => {'onboarded': onboarded, 'lang': lang, 'shiftName': shiftName, 'zone': zone, 'noticeAcceptedAt': noticeAcceptedAt};
+  Map<String, dynamic> toJson() => {'tipsSeen': tipsSeen, 'role': role, 'onboarded': onboarded, 'lang': lang, 'shiftName': shiftName, 'zone': zone, 'noticeAcceptedAt': noticeAcceptedAt};
   factory UserPrefs.fromJson(Map j) =>
-      UserPrefs(onboarded: j['onboarded'] ?? false, lang: j['lang'] ?? 'en', shiftName: j['shiftName'] ?? '', zone: j['zone'] ?? '', noticeAcceptedAt: j['noticeAcceptedAt']);
+      UserPrefs(tipsSeen: j['tipsSeen'] ?? false, role: j['role'] ?? 'worker', onboarded: j['onboarded'] ?? false, lang: j['lang'] ?? 'en', shiftName: j['shiftName'] ?? '', zone: j['zone'] ?? '', noticeAcceptedAt: j['noticeAcceptedAt']);
 }

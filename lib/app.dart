@@ -3,16 +3,29 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import 'core/epicor/epicor_client.dart';
+import 'core/mock.dart';
 import 'core/session_cubit.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_screens.dart';
+import 'features/comms/comms_screens.dart';
 import 'features/enrol/enrol_cubit.dart';
 import 'features/enrol/enrol_screens.dart';
+import 'features/home/home_screens.dart';
+import 'features/hub/hub_screens.dart';
+import 'features/me/me_screens.dart';
+import 'features/modules/gate_lookup.dart';
+import 'features/modules/inbound.dart';
+import 'features/modules/inventory.dart';
+import 'features/modules/outbound.dart';
+import 'features/modules/pack.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/shift/shift_screens.dart';
+import 'features/task_run/task_run_screens.dart';
+import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
   const WmsApp({super.key, required this.store, required this.epicor});
@@ -25,12 +38,15 @@ class WmsApp extends StatefulWidget {
 
 class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
   late final SessionCubit _session = SessionCubit(widget.store, widget.epicor);
-  late final GoRouter _router = buildRouter(_session);
+  late final MockRepo _repo = MockRepo();
+  late final GoRouter _router = buildRouter(_session, _repo);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final u = widget.store.shift?.user;
+    if (u != null) _repo.role = Role.values.byName(widget.store.prefs(u).role);
   }
 
   @override
@@ -52,19 +68,22 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
           RepositoryProvider.value(value: widget.store),
           RepositoryProvider.value(value: widget.epicor),
         ],
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: _session),
-            BlocProvider(create: (_) => EnrolCubit(widget.store, widget.epicor)),
-          ],
-          child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
+        child: ChangeNotifierProvider.value(
+          value: _repo,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: _session),
+              BlocProvider(create: (_) => EnrolCubit(widget.store, widget.epicor)),
+            ],
+            child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
+          ),
         ),
       );
 }
 
 /// Every route decision comes from [SessionState]:
-/// not enrolled → /enrol · no shift → /login · locked → /unlock · no PIN → onboarding/set-pin · else /home.
-GoRouter buildRouter(SessionCubit session) => GoRouter(
+/// not enrolled → /enrol · no shift → /login · locked → /unlock · no PIN → onboarding/set-pin · else the app.
+GoRouter buildRouter(SessionCubit session, MockRepo repo) => GoRouter(
       initialLocation: '/home',
       refreshListenable: _StreamListenable(session.stream),
       redirect: (context, st) {
@@ -75,10 +94,11 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
         if (!s.inShift) return under('/login') || under('/forgot') || under('/change-password') ? null : '/login';
         if (s.locked) return under('/unlock') || under('/end-shift') ? null : '/unlock';
         if (!s.hasPin) return under('/onboarding') || under('/set-pin') ? null : '/set-pin';
-        if (under('/enrol') || under('/login') || under('/unlock') || under('/onboarding') || under('/set-pin')) return '/home';
+        if (under('/enrol') || under('/login') || under('/unlock') || under('/onboarding')) return '/home';
         return null;
       },
       routes: [
+        // ---- phase 1: auth and onboarding
         GoRoute(path: '/enrol', builder: (_, _) => const EnrolScreen(), routes: [
           GoRoute(path: 'confirm', builder: (_, _) => const ConfirmPlantScreen()),
           GoRoute(path: 'manual', builder: (_, _) => const ManualEnrolScreen()),
@@ -98,15 +118,119 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
         GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
         GoRoute(path: '/unlock', builder: (_, _) => const UnlockScreen()),
         GoRoute(path: '/end-shift', builder: (_, _) => const EndShiftScreen()),
-        GoRoute(path: '/home', builder: (_, _) => const HomePlaceholder()),
+
+        // ---- tabs: first two change by role, Scan is the raised centre button
+        StatefulShellRoute.indexedStack(
+          builder: (context, st, shell) => _Shell(shell: shell),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/home', builder: (c, _) => switch (c.watch<MockRepo>().role) {
+                    Role.worker => const HomeScreen(),
+                    Role.gate => const GateQueueScreen(),
+                    Role.manager => const KpiScreen(),
+                    Role.supervisor => const HubScreen(),
+                  }),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/tasks', builder: (c, _) => switch (c.watch<MockRepo>().role) {
+                    Role.manager => const StockStatusScreen(tab: true),
+                    Role.gate => const GateQueueScreen(history: true),
+                    _ => const TasksScreen(),
+                  }),
+            ]),
+            StatefulShellBranch(routes: [GoRoute(path: '/team', builder: (_, _) => const TeamScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/me', builder: (_, _) => const ProfileScreen())]),
+          ],
+        ),
+
+        // ---- phase 2: scan and the shared task pattern
+        GoRoute(path: '/scan', builder: (_, _) => const ScanScreen(), routes: [
+          GoRoute(path: 'result', builder: (_, st) => ScanResultScreen(code: st.uri.queryParameters['code'] ?? '')),
+        ]),
+        GoRoute(path: '/new-work', builder: (_, _) => const NewWorkScreen()),
+        GoRoute(path: '/task/:id', builder: (_, st) => TaskRunScreen(task: repo.byId(st.pathParameters['id']!)), routes: [
+          GoRoute(path: 'review', builder: (_, st) => ReviewScreen(task: repo.byId(st.pathParameters['id']!), repo: repo)),
+          GoRoute(path: 'done', builder: (_, st) => SuccessScreen(task: repo.byId(st.pathParameters['id']!), repo: repo)),
+          GoRoute(path: 'report', builder: (_, st) {
+            final t = repo.byId(st.pathParameters['id']!);
+            return ExceptionScreen(task: t, line: st.extra as TaskLine? ?? t.lines.first);
+          }),
+        ]),
+
+        // ---- phase 3: modules M01–M21
+        GoRoute(path: '/m/picks', builder: (_, st) => PickListScreen(id: st.uri.queryParameters['id'])),
+        GoRoute(path: '/m/group-pick', builder: (_, _) => const GroupPickScreen()),
+        GoRoute(path: '/m/picked', builder: (_, _) => const PickedOrdersScreen()),
+        GoRoute(path: '/m/unpick', builder: (_, _) => const UnpickScreen()),
+        GoRoute(path: '/m/receiving', builder: (_, _) => const ReceivingScreen()),
+        GoRoute(path: '/m/asn/:id', builder: (_, st) => AsnDetailScreen(id: st.pathParameters['id']!), routes: [
+          GoRoute(path: 'info', builder: (_, st) => AsnInfoScreen(id: st.pathParameters['id']!)),
+        ]),
+        GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen()),
+        GoRoute(path: '/m/move', builder: (_, st) => MoveStockScreen(type: st.uri.queryParameters['type'] ?? 'location')),
+        GoRoute(path: '/m/counts', builder: (_, _) => const CountListScreen()),
+        GoRoute(path: '/m/count/sweep', builder: (_, st) => RfidSweepScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),
+        GoRoute(path: '/m/count/hand', builder: (_, st) => CountByHandScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),
+        GoRoute(path: '/m/audit', builder: (_, _) => const AuditorScreen()),
+        GoRoute(path: '/m/find', builder: (_, st) => FindItemScreen(code: st.uri.queryParameters['code'] ?? 'P-00412')),
+        GoRoute(path: '/m/pack', builder: (_, _) => const PickedOrdersScreen()),
+        GoRoute(path: '/m/pack/:id', builder: (_, st) => PackEntryScreen(id: st.pathParameters['id']!), routes: [
+          GoRoute(path: 'details', builder: (_, st) => PackDetailsScreen(id: st.pathParameters['id']!)),
+          GoRoute(path: 'checklist', builder: (_, st) => ShipmentChecklistScreen(id: st.pathParameters['id']!)),
+        ]),
+        GoRoute(path: '/m/gate', builder: (_, _) => const GateQueueScreen(), routes: [
+          GoRoute(path: 'entry', builder: (_, _) => const VehicleEntryScreen()),
+          GoRoute(path: 'reject', builder: (_, _) => const RejectVehicleScreen()),
+        ]),
+        GoRoute(path: '/m/part', builder: (_, st) => PartInfoScreen(code: st.uri.queryParameters['code'] ?? 'JW-PT-88213')),
+        GoRoute(path: '/m/stock', builder: (_, _) => const StockStatusScreen()),
+
+        // ---- phase 4: comms, supervisor, Me
+        GoRoute(path: '/call/in', builder: (_, _) => const InCallScreen()),
+        GoRoute(path: '/call/out', builder: (_, _) => const InCallScreen(outgoing: true)),
+        GoRoute(path: '/call/incoming', builder: (_, _) => const IncomingCallScreen()),
+        GoRoute(path: '/thread/:name', builder: (_, st) => ThreadScreen(name: st.pathParameters['name']!)),
+        GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+        GoRoute(path: '/broadcast', builder: (_, _) => const BroadcastScreen()),
+        GoRoute(path: '/hub/map', builder: (_, _) => const LiveMapScreen()),
+        GoRoute(path: '/hub/approvals', builder: (_, _) => const ApprovalsScreen()),
+        GoRoute(path: '/hub/assign', builder: (_, _) => const AssignScreen()),
+        GoRoute(path: '/hub/devices', builder: (_, _) => const DevicesScreen()),
+        GoRoute(path: '/hub/kpis', builder: (_, _) => const KpiScreen()),
+        GoRoute(path: '/me/sync', builder: (_, _) => const SyncScreen()),
+        GoRoute(path: '/me/settings', builder: (_, _) => const SettingsScreen()),
+        GoRoute(path: '/me/plant', builder: (_, _) => const SwitchPlantScreen()),
+        GoRoute(path: '/me/device', builder: (_, _) => const DeviceScreen()),
+        GoRoute(path: '/me/notice', builder: (_, _) => const NoticeReadScreen()),
       ],
     );
 
-class _StreamListenable extends ChangeNotifier {
-  _StreamListenable(Stream<Object?> s) : _sub = s.listen((_) => {}) {
-    _sub.onData((_) => notifyListeners());
+class _Shell extends StatelessWidget {
+  const _Shell({required this.shell});
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = context.watch<MockRepo>();
+    // Nav index 0,1 | 2 = Scan | 3,4  →  branches 0,1,2,3
+    final nav = shell.currentIndex < 2 ? shell.currentIndex : shell.currentIndex + 1;
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: NavBar(
+        role: repo.role,
+        index: nav,
+        badge: MockRepo.alerts.length,
+        onTap: (i) => i == 2 ? context.push('/scan') : shell.goBranch(i < 2 ? i : i - 1, initialLocation: i == nav),
+      ),
+    );
   }
-  final StreamSubscription<Object?> _sub;
+}
+
+class _StreamListenable extends ChangeNotifier {
+  _StreamListenable(Stream<Object?> s) {
+    _sub = s.listen((_) => notifyListeners());
+  }
+  late final StreamSubscription<Object?> _sub;
   @override
   void dispose() {
     _sub.cancel();

@@ -20,8 +20,7 @@ class StatusBoard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(children: [
-                if (title != null) Text(title!.toUpperCase(), style: T.eyebrow.copyWith(color: C.boardLabel)),
-                const Spacer(),
+                Expanded(child: title == null ? const SizedBox() : Text(title!.toUpperCase(), style: T.eyebrow.copyWith(color: C.boardLabel))),
                 ?tag,
               ]),
             ),

@@ -14,7 +14,7 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !busy;
-    final text = Text(label, style: T.button.copyWith(color: Colors.white));
+    final text = Text(label, style: T.button.copyWith(color: Colors.white), overflow: TextOverflow.ellipsis, maxLines: 1);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -34,7 +34,7 @@ class PrimaryButton extends StatelessWidget {
                       mainAxisAlignment: arrow ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
                       children: [
                         if (icon != null) ...[Icon(icon, color: C.signal, size: 26), const SizedBox(width: 12)],
-                        arrow ? Expanded(child: text) : text,
+                        arrow ? Expanded(child: text) : Flexible(child: text),
                         if (arrow) const Icon(Icons.arrow_forward, color: C.signal, size: 26),
                       ],
                     ),

@@ -282,7 +282,9 @@ class _SetPinScreenState extends State<SetPinScreen> {
             if (_first == null) return setState(() => (_first = pin, _error = null));
             if (pin != _first) return setState(() => (_first = null, _error = "PINs didn't match. Start again."));
             await store.setPin(pin);
-            if (context.mounted) context.read<SessionCubit>().refresh();
+            if (!context.mounted) return;
+            context.read<SessionCubit>().refresh();
+            context.go('/home');
           },
         ),
       ],
