@@ -42,6 +42,8 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!s.done) return;
           final store = context.read<SessionStore>();
           if (store.shift != null) context.read<MockRepo>().setRole(Role.values.byName(store.prefs(store.shift!.user).role));
+          // The router only lets you past /login once the session knows a shift started.
+          context.read<SessionCubit>().refresh();
           switch (s.result) {
             case AfterLogin.changePassword:
               context.push('/change-password', extra: (context.read<LoginCubit>().pendingUser, _pw.text));

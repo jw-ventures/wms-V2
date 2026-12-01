@@ -15,7 +15,7 @@ class BinTiles extends StatelessWidget {
     final parts = code.split('-');
     final chars = parts.join().length;
     return LayoutBuilder(builder: (context, c) {
-      final size = ((c.maxWidth - (chars - 1) * 4) / chars).clamp(36.0, max);
+      final size = ((c.maxWidth - (chars - 1) * 4) / chars).clamp(max < 36 ? max : 36.0, max);
       return Semantics(
         label: 'Bin ${parts.join(' ')}',
         excludeSemantics: true,
