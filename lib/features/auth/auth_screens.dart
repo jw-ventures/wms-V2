@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/epicor/epicor_client.dart';
+import '../../core/mock.dart';
 import '../../core/session_cubit.dart';
 import '../../core/session_store.dart';
 import '../../core/theme.dart';
@@ -39,6 +40,8 @@ class _LoginScreenState extends State<LoginScreen> {
       child: BlocConsumer<LoginCubit, SubmitState>(
         listener: (context, s) {
           if (!s.done) return;
+          final store = context.read<SessionStore>();
+          if (store.shift != null) context.read<MockRepo>().setRole(Role.values.byName(store.prefs(store.shift!.user).role));
           switch (s.result) {
             case AfterLogin.changePassword:
               context.push('/change-password', extra: (context.read<LoginCubit>().pendingUser, _pw.text));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/media.dart';
 import '../../core/mock.dart';
 import '../../core/scan.dart';
 import '../../core/theme.dart';
@@ -84,6 +85,10 @@ class AsnInfoScreen extends StatefulWidget {
 
 class _AsnInfoScreenState extends State<AsnInfoScreen> {
   int _photos = 0;
+
+  Future<void> _snap() async {
+    if (await captureProof() != null) setState(() => _photos++);
+  }
   final _seal = TextEditingController(), _note = TextEditingController();
 
   @override
@@ -100,13 +105,12 @@ class _AsnInfoScreenState extends State<AsnInfoScreen> {
         children: [
           const Text('PHOTOS', style: T.eyebrow),
           const SizedBox(height: 8),
-          // ponytail: counts only; capture + Epicor AttachmentSvc upload needs image_picker (not approved yet).
           Row(children: [
-            Expanded(child: TileButton('Truck', Icons.local_shipping_outlined, onPressed: () => setState(() => _photos++))),
+            Expanded(child: TileButton('Truck', Icons.local_shipping_outlined, onPressed: _snap)),
             const SizedBox(width: 8),
-            Expanded(child: TileButton('Seal', Icons.lock_outline, onPressed: () => setState(() => _photos++))),
+            Expanded(child: TileButton('Seal', Icons.lock_outline, onPressed: _snap)),
             const SizedBox(width: 8),
-            Expanded(child: TileButton('Goods', Icons.inventory_2_outlined, onPressed: () => setState(() => _photos++))),
+            Expanded(child: TileButton('Goods', Icons.inventory_2_outlined, onPressed: _snap)),
           ]),
           const SizedBox(height: 8),
           Text('$_photos photo${_photos == 1 ? '' : 's'} added', style: T.body.copyWith(fontSize: 13)),

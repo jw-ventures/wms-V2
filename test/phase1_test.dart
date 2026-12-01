@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/epicor/epicor_crypto.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:mocktail/mocktail.dart';
@@ -27,6 +28,13 @@ void main() {
     expect(store.shift!.pinHash, isNot(contains('1234')));
     expect(store.checkPin('1234'), isTrue);
     expect(store.checkPin('4321'), isFalse);
+  });
+
+  test('role from Epicor security groups: highest wins, none = worker', () {
+    EpicorUser u(List<String> g) => EpicorUser('U', 'U', 'JWL', const [], groups: g);
+    expect(u(['MFG', 'WMS_GATE']).role, 'gate');
+    expect(u(['WMS_SUP', 'WMS_MGR']).role, 'manager');
+    expect(u(['MFG']).role, 'worker');
   });
 
   test('Epicor password encryption gives one 1024-bit RSA block, random each time', () {

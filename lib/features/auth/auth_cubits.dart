@@ -40,6 +40,7 @@ class LoginCubit extends Cubit<SubmitState> {
       }
       await _store.startShift(Shift(user: user, name: me.name, started: DateTime.now()));
       await _store.keepPassword(password);
+      await _store.savePrefs(user, _store.prefs(user).copyWith(role: me.role));
       emit(SubmitState(done: true, result: _store.prefs(user).onboarded ? AfterLogin.setPin : AfterLogin.onboarding));
     } on EpicorError catch (err) {
       _epicor.signOut();

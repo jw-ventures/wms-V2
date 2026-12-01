@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/media.dart';
 import '../../core/mock.dart';
 import '../../core/scan.dart';
 import '../../core/theme.dart';
@@ -321,7 +322,12 @@ class ExceptionScreen extends StatefulWidget {
 class _ExceptionScreenState extends State<ExceptionScreen> {
   String _what = 'Damaged';
   int _qty = 1;
-  int _photos = 0;
+  final _proof = <String>[];
+
+  Future<void> _add({bool video = false}) async {
+    final p = await captureProof(video: video);
+    if (p != null) setState(() => _proof.add(p));
+  }
 
   @override
   Widget build(BuildContext context) => AppPage(
@@ -354,13 +360,12 @@ class _ExceptionScreenState extends State<ExceptionScreen> {
           const SizedBox(height: 20),
           const Text('PROOF', style: T.eyebrow),
           const SizedBox(height: 8),
-          // ponytail: photo/video capture + Epicor AttachmentSvc upload comes with M07 Photos; counts taps for now.
           Row(children: [
-            Expanded(child: Container(height: 72, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(16)), child: Center(child: Text(_photos == 0 ? 'No proof yet' : '$_photos added', style: T.strong.copyWith(fontSize: 13))))),
+            Expanded(child: Container(height: 72, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(16)), child: Center(child: Text(_proof.isEmpty ? 'No proof yet' : '${_proof.length} added', style: T.strong.copyWith(fontSize: 13))))),
             const SizedBox(width: 8),
-            Expanded(child: TileButton('Photo', Icons.photo_camera_outlined, onPressed: () => setState(() => _photos++))),
+            Expanded(child: TileButton('Photo', Icons.photo_camera_outlined, onPressed: _add)),
             const SizedBox(width: 8),
-            Expanded(child: TileButton('Video', Icons.videocam_outlined, onPressed: () => setState(() => _photos++))),
+            Expanded(child: TileButton('Video', Icons.videocam_outlined, onPressed: () => _add(video: true))),
           ]),
         ],
       );

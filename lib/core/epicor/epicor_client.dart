@@ -59,12 +59,13 @@ class EpicorClient {
 
   Future<EpicorUser> me(String user) async {
     final u = Uri.encodeComponent(user.replaceAll("'", "''"));
-    final j = await get("/api/v1/Ice.BO.UserFileSvc/UserFiles?\$filter=UserID eq '$u'&\$select=UserID,Name,CurComp,UserComps/Company,UserComps/CompanyName,UserComps/CurPlant&\$expand=UserComps");
+    final j = await get("/api/v1/Ice.BO.UserFileSvc/UserFiles?\$filter=UserID eq '$u'&\$select=UserID,Name,CurComp,GroupList,UserComps/Company,UserComps/CompanyName,UserComps/CurPlant&\$expand=UserComps");
     final row = ((j['value'] as List?) ?? const []).firstOrNull as Map? ?? const {};
     final comps = ((row['UserComps'] as List?) ?? const [])
         .map((c) => Company(c['Company'] as String, (c['CompanyName'] as String?) ?? c['Company'] as String, (c['CurPlant'] as String?) ?? ''))
         .toList();
-    return EpicorUser(user, (row['Name'] as String?) ?? user, (row['CurComp'] as String?) ?? '', comps);
+    final groups = ((row['GroupList'] as String?) ?? '').split('~').where((g) => g.isNotEmpty).toList();
+    return EpicorUser(user, (row['Name'] as String?) ?? user, (row['CurComp'] as String?) ?? '', comps, groups: groups);
   }
 
   Future<List<Plant>> plants(List<String> companies, {String asCompany = ''}) async {
@@ -130,9 +131,16 @@ class EpicorClient {
 }
 
 class EpicorUser {
-  const EpicorUser(this.id, this.name, this.curComp, this.companies);
+  const EpicorUser(this.id, this.name, this.curComp, this.companies, {this.groups = const []});
   final String id, name, curComp;
   final List<Company> companies;
+  final List<String> groups; // Epicor security groups (UserFile.GroupList, '~'-separated)
+
+  /// Epicor security group → app role. Highest role wins; no match = worker.
+  // Placeholder group IDs until IT confirms the real ones.
+  static const roleGroups = {'WMS_MGR': 'manager', 'WMS_SUP': 'supervisor', 'WMS_GATE': 'gate'};
+
+  String get role => roleGroups.entries.where((e) => groups.contains(e.key)).map((e) => e.value).firstOrNull ?? 'worker';
 }
 
 class Company {

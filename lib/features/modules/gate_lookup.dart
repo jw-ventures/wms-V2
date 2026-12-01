@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/media.dart';
 import '../../core/mock.dart';
 import '../../core/scan.dart';
 import '../../core/session_store.dart';
@@ -55,7 +56,7 @@ class _VehicleEntryScreenState extends State<VehicleEntryScreen> {
   String _kind = 'Coming in';
   String? _expected = 'ASN-5530 · DK1';
   final _plate = TextEditingController(), _driver = TextEditingController(), _seal = TextEditingController();
-  int _photos = 1;
+  int _photos = 0;
 
   @override
   void dispose() {
@@ -119,9 +120,13 @@ class _VehicleEntryScreenState extends State<VehicleEntryScreen> {
           Text('PHOTOS · $_photos OF 2', style: T.eyebrow),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: TileButton(_photos >= 1 ? 'Front + plate ✓' : 'Front + plate', Icons.photo_camera_outlined, onPressed: () => setState(() => _photos = 1))),
+            Expanded(child: TileButton(_photos >= 1 ? 'Front + plate ✓' : 'Front + plate', Icons.photo_camera_outlined, onPressed: () async {
+              if (await captureProof() != null) setState(() => _photos = _photos < 1 ? 1 : _photos);
+            })),
             const SizedBox(width: 8),
-            Expanded(child: TileButton(_photos >= 2 ? 'Seal close-up ✓' : 'Seal close-up', Icons.photo_camera_outlined, onPressed: () => setState(() => _photos = 2))),
+            Expanded(child: TileButton(_photos >= 2 ? 'Seal close-up ✓' : 'Seal close-up', Icons.photo_camera_outlined, onPressed: () async {
+              if (await captureProof() != null) setState(() => _photos = 2);
+            })),
           ]),
         ],
       );
@@ -136,6 +141,7 @@ class RejectVehicleScreen extends StatefulWidget {
 
 class _RejectVehicleScreenState extends State<RejectVehicleScreen> {
   String _mode = 'Reject', _why = 'Seal broken';
+  int _proof = 0;
 
   @override
   Widget build(BuildContext context) => AppPage(
@@ -173,9 +179,10 @@ class _RejectVehicleScreenState extends State<RejectVehicleScreen> {
           const Text('PROOF', style: T.eyebrow),
           const SizedBox(height: 8),
           Row(children: [
-            Container(width: 72, height: 72, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.check)),
-            const SizedBox(width: 8),
-            IconSquare(Icons.add, size: 72, tooltip: 'Add photo', onPressed: () {}),
+            for (var i = 0; i < _proof; i++) ...[Container(width: 72, height: 72, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.check)), const SizedBox(width: 8)],
+            IconSquare(Icons.add, size: 72, tooltip: 'Add photo', onPressed: () async {
+              if (await captureProof() != null) setState(() => _proof++);
+            }),
           ]),
           const SizedBox(height: 12),
           Text('The supervisor and the receiving team are told straight away.', style: T.body.copyWith(fontSize: 13)),
