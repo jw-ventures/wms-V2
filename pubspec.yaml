@@ -8,6 +8,8 @@ environment:
 
 dependencies:
   dio: ^5.11.1
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
   equatable: ^3.0.0
   flutter:
     sdk: flutter
@@ -26,6 +28,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   bloc_test: ^10.0.1
   mocktail: ^1.0.5
+  drift_dev: ^2.35.3
+  build_runner: ^2.16.1
 
 flutter:
   uses-material-design: true

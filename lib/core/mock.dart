@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../features/picking/picking_repo.dart';
+import 'epicor/friendly_error.dart';
+import 'queue.dart';
+
 /// In-memory sample data for every screen that has no backend yet
 /// (tasks, team, alerts, calls, devices). Swap each list for a real repo
 /// call when the backend exists; screens only read through [MockRepo].
@@ -29,6 +33,9 @@ class TaskLine {
   int done = 0;
   bool skipped = false;
   String? problem;
+  // Epicor material-queue keys (null for sample data)
+  String? rowId;
+  int seq = 0;
 }
 
 class Task {
@@ -38,6 +45,9 @@ class Task {
   final bool urgent, mine;
   final List<TaskLine> lines;
   bool posted = false, queued = false;
+  // Epicor keys for real picks
+  int custNum = 0, orderNum = 0;
+  String empId = '';
 
   int get units => lines.fold(0, (s, l) => s + l.asked);
   String get title => '${type.label} · $id';
@@ -132,10 +142,44 @@ class MockRepo extends ChangeNotifier {
 
   Task byId(String id) => tasks.firstWhere((t) => t.id == id);
 
-  /// Mock post: offline queues, online posts.
-  void post(Task t) {
-    online ? t.posted = true : t.queued = true;
+  // ---- real data (set in main when Epicor is available)
+  PickingRepo? picking;
+  OfflineQueue? queue;
+  String? error; // last refresh failure, shown on Home/Tasks
+
+  /// Replaces sample picks with the user's real Epicor picks.
+  Future<void> refresh() async {
+    if (picking == null) return;
+    try {
+      final real = await picking!.tasks();
+      tasks.removeWhere((t) => t.type == TaskType.pick);
+      tasks.insertAll(0, real);
+      error = null;
+    } catch (e) {
+      error = friendly(e);
+    }
     notifyListeners();
+  }
+
+  /// Posts a finished task. Real picks go through the offline queue (saved
+  /// first, then sent); returns Epicor's message if a line was refused.
+  /// Sample tasks just flip state.
+  Future<String?> post(Task t) async {
+    final real = t.lines.any((l) => l.rowId != null);
+    if (!real || queue == null) {
+      online ? t.posted = true : t.queued = true;
+      notifyListeners();
+      return null;
+    }
+    for (final l in t.lines.where((l) => !l.skipped && l.done > 0)) {
+      await queue!.add('pick', '${t.id} · line ${l.no} · ${l.part}', PickingRepo.job(t, l));
+    }
+    final left = await queue!.jobsFor(t.id);
+    final failed = left.where((j) => j.status == 'failed').toList();
+    t.queued = left.isNotEmpty;
+    t.posted = left.isEmpty;
+    notifyListeners();
+    return failed.isEmpty ? null : failed.first.error;
   }
 
   static const team = [

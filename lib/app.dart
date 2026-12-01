@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 
 import 'core/epicor/epicor_client.dart';
 import 'core/mock.dart';
+import 'core/queue.dart';
+import 'features/picking/picking_repo.dart';
 import 'core/session_cubit.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -28,9 +30,11 @@ import 'features/task_run/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue});
   final SessionStore store;
   final EpicorClient epicor;
+  final PickingRepo picking;
+  final OfflineQueue queue;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -38,12 +42,21 @@ class WmsApp extends StatefulWidget {
 
 class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
   late final SessionCubit _session = SessionCubit(widget.store, widget.epicor);
-  late final MockRepo _repo = MockRepo();
+  late final MockRepo _repo = MockRepo()
+    ..picking = widget.picking
+    ..queue = widget.queue;
   late final GoRouter _router = buildRouter(_session, _repo);
+  // ponytail: a 1-minute retry timer instead of a connectivity plugin; add one if battery matters.
+  late final Timer _retry = Timer.periodic(const Duration(minutes: 1), (_) => _flush());
+
+  void _flush() {
+    if (widget.epicor.signedIn) widget.queue.flush();
+  }
 
   @override
   void initState() {
     super.initState();
+    _retry;
     WidgetsBinding.instance.addObserver(this);
     final u = widget.store.shift?.user;
     if (u != null) _repo.role = Role.values.byName(widget.store.prefs(u).role);
@@ -52,11 +65,15 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.paused) _session.paused();
-    if (s == AppLifecycleState.resumed) _session.resumed();
+    if (s == AppLifecycleState.resumed) {
+      _session.resumed();
+      _flush();
+    }
   }
 
   @override
   void dispose() {
+    _retry.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _session.close();
     super.dispose();

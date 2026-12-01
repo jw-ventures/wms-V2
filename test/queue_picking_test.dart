@@ -1,0 +1,79 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jwl_wms/core/epicor/epicor_client.dart';
+import 'package:jwl_wms/core/epicor/friendly_error.dart';
+import 'package:jwl_wms/core/queue.dart';
+import 'package:jwl_wms/core/session_store.dart';
+import 'package:jwl_wms/features/picking/picking_repo.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Epicor extends Mock implements EpicorClient {}
+
+void main() {
+  test('queue: success removes, offline keeps order and stops, refusal marks failed and moves on', () async {
+    var offline = true;
+    final sent = <int>[];
+    final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {
+      'x': (p) async {
+        if (offline) throw const EpicorError('no wifi', offline: true);
+        if (p['n'] == 2) throw const EpicorError('Bin is locked');
+        sent.add(p['n'] as int);
+      },
+    });
+    await q.add('x', 'T · 1', {'n': 1});
+    await q.add('x', 'T · 2', {'n': 2});
+    await q.add('x', 'T · 3', {'n': 3});
+    expect(await q.count(), 3); // nothing lost while offline
+    offline = false;
+    expect(await q.flush(), 1); // 1 and 3 sent, 2 refused
+    expect(sent, [1, 3]);
+    final left = await q.jobsFor('T');
+    expect((left.single.status, left.single.error), ('failed', 'Bin is locked'));
+    await q.db.close();
+  });
+
+  group('picking post (IssueReturn sequence)', () {
+    late _Epicor e;
+    late List<String> calls;
+    late PickingRepo repo;
+    const job = {'rowId': 'R1', 'seq': 7, 'empId': 'E9', 'qty': 4, 'asked': 6};
+
+    setUp(() {
+      e = _Epicor();
+      calls = [];
+      repo = PickingRepo(e, SessionStore());
+      when(() => e.post(any(), any())).thenAnswer((i) async {
+        final path = (i.positionalArguments[0] as String).split('/').last;
+        calls.add(path);
+        return switch (path) {
+          'PreGetNewIssueReturn' => {'parameters': {'pcAction': ''}},
+          'GetNewIssueReturn' => {'parameters': {'ds': {'IssueReturn': [{'TranQty': 6, 'PartNum': 'P'}]}}},
+          'VerifyMtlQueueExists' => {'returnObj': true},
+          'PrePerformMaterialMovement' => {'parameters': {'requiresUserInput': false, 'ds': {'IssueReturn': [{'TranQty': 4, 'PartNum': 'P', 'checked': 1}]}}},
+          'MasterInventoryBinTests' => {'parameters': {}},
+          _ => {},
+        };
+      });
+    });
+
+    test('runs the steps in order, posts the picked qty, locks before posting', () async {
+      await repo.post(job);
+      expect(calls, ['PreGetNewIssueReturn', 'GetNewIssueReturn', 'VerifyMtlQueueExists', 'PrePerformMaterialMovement', 'MasterInventoryBinTests', 'LockUnLockMtlQueForEmpID', 'PerformMaterialMovement']);
+      final pre = verify(() => e.post(any(that: endsWith('PrePerformMaterialMovement')), captureAny())).captured.single as Map;
+      expect(pre['ds']['IssueReturn'][0]['TranQty'], 4); // short pick: 4 of 6
+    });
+
+    test('a pre-check action stops before anything posts', () async {
+      when(() => e.post(any(that: endsWith('PreGetNewIssueReturn')), any())).thenAnswer((_) async => {'parameters': {'pcAction': 'X', 'pcMessage': 'Not enough stock'}});
+      await expectLater(repo.post(job), throwsA(isA<EpicorError>().having((x) => x.message, 'message', 'Not enough stock')));
+      verifyNever(() => e.post(any(that: endsWith('PerformMaterialMovement')), any()));
+    });
+
+    test('a failed post unlocks the queue row', () async {
+      when(() => e.post(any(that: endsWith('/PerformMaterialMovement')), any())).thenThrow(const EpicorError('Posting failed'));
+      await expectLater(repo.post(job), throwsA(isA<EpicorError>()));
+      final locks = verify(() => e.post(any(that: endsWith('LockUnLockMtlQueForEmpID')), captureAny())).captured.map((c) => (c as Map)['ipTranStatus']);
+      expect(locks, ['USER-LOCK', 'USER-UNLOCK']);
+    });
+  });
+}

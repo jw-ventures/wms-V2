@@ -203,10 +203,7 @@ class ReviewScreen extends StatelessWidget {
     return AppPage(
       top: TaskHeader(task: task, call: false),
       actions: [
-        PrimaryButton('Post ${lines.length} lines', onPressed: () {
-          repo.post(task);
-          context.pushReplacement('/task/${task.id}/done');
-        }),
+        _PostButton(task: task, repo: repo, lines: lines.length),
       ],
       children: [
         const TitleBlock(title: 'Review and post', body: 'Check each line before it goes to Epicor.'),
@@ -243,6 +240,53 @@ class ReviewScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+class _PostButton extends StatefulWidget {
+  const _PostButton({required this.task, required this.repo, required this.lines});
+  final Task task;
+  final MockRepo repo;
+  final int lines;
+  @override
+  State<_PostButton> createState() => _PostButtonState();
+}
+
+class _PostButtonState extends State<_PostButton> {
+  bool _busy = false;
+
+  Future<void> _post() async {
+    setState(() => _busy = true);
+    final refused = await widget.repo.post(widget.task);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (refused == null) {
+      context.pushReplacement('/task/${widget.task.id}/done');
+      return;
+    }
+    // 25 · error sheet: Epicor said no. Plain message, then help or carry on.
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Epicor refused a line', style: T.strong.copyWith(color: C.danger, fontSize: 18)),
+          const SizedBox(height: 6),
+          Text(refused, style: T.body),
+          const SizedBox(height: 8),
+          Text('It is saved in Waiting to sync. Fix it there or ask your supervisor.', style: T.body.copyWith(fontSize: 13)),
+          const SizedBox(height: 20),
+          Row(children: [
+            IconSquare(Icons.call_outlined, size: 72, tooltip: 'Call supervisor', onPressed: () => context.push('/call/out')),
+            const SizedBox(width: 8),
+            Expanded(child: PrimaryButton('Open Waiting to sync', arrow: true, onPressed: () => context.pushReplacement('/me/sync'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PrimaryButton('Post ${widget.lines} lines', busy: _busy, onPressed: _post);
 }
 
 /// 24 · Success (posted, or queued offline) with the next task as a NOW row.

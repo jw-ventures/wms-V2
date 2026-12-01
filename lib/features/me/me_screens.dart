@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/epicor/epicor_client.dart';
 import '../../core/epicor/friendly_error.dart';
 import '../../core/mock.dart';
+import '../../core/queue.dart';
 import '../../core/session_store.dart';
 import '../../core/theme.dart';
 import '../../widgets/board.dart';
@@ -80,16 +81,37 @@ class SyncScreen extends StatelessWidget {
       top: ListHeader('Waiting to sync', trailing: OnlineChip(online: repo.online)),
       actions: [
         Text('Posted today: ${repo.done.length - queued.length}', style: T.monoSmall.copyWith(fontSize: 12)),
-        PrimaryButton(repo.online ? 'Retry now' : 'Go back online (test)', onPressed: () => repo.setOnline(true)),
+        if (repo.queue == null) PrimaryButton(repo.online ? 'Retry now' : 'Go back online (test)', onPressed: () => repo.setOnline(true)),
       ],
       children: [
         Text('Nothing is lost. Each one stays on this device until Epicor confirms it.', style: T.body),
         const SizedBox(height: 12),
-        Board(columns: const ['Transaction', 'Status'], flex: const [3, 1], rows: [
-          for (final t in queued) BoardLine(title: t.id, sub: '${t.type.label} · ${t.lines.length} lines', cells: [repo.online ? 'Sending…' : 'Waiting']),
-        ]),
+        // Real Epicor transactions saved on the device (drift), oldest first.
+        if (repo.queue != null)
+          StreamBuilder<List<Job>>(
+            stream: repo.queue!.watch(),
+            builder: (context, snap) {
+              final jobs = snap.data ?? const <Job>[];
+              final failed = jobs.where((j) => j.status == 'failed').toList();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Board(columns: const ['Transaction', 'Status'], flex: const [3, 1], rows: [
+                  for (final j in jobs)
+                    BoardLine(title: j.label, sub: j.error, cells: [j.status == 'failed' ? 'NEEDS YOU' : 'Waiting'], now: j.status == 'failed', onTap: j.status == 'failed' ? () => repo.queue!.retry(j.id) : null),
+                ]),
+                if (failed.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  WarnBox(title: '${failed.length} need${failed.length == 1 ? 's' : ''} you', body: 'Epicor refused ${failed.length == 1 ? 'it' : 'them'}: ${failed.first.error}. Tap the row to try again after fixing, or call your supervisor.'),
+                ],
+                const SizedBox(height: 8),
+                PrimaryButton('Retry now', onPressed: () => repo.queue!.flush()),
+              ]);
+            },
+          ),
+        if (repo.queue == null)
+          Board(columns: const ['Transaction', 'Status'], flex: const [3, 1], rows: [
+            for (final t in queued) BoardLine(title: t.id, sub: '${t.type.label} · ${t.lines.length} lines', cells: [repo.online ? 'Sending…' : 'Waiting']),
+          ]),
         const SizedBox(height: 12),
-        // ponytail: queue is in memory (MockRepo). Persist with drift or hive once you pick one.
         SwitchListTile(
           title: const Text('Simulate offline', style: T.strong),
           subtitle: const Text('Test only: posts queue instead of sending'),

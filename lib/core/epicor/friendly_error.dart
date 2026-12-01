@@ -4,10 +4,12 @@ import 'package:dio/dio.dart';
 /// server body; the Epicor message is kept only as [detail] for the collapsed
 /// "code" row on the error sheet.
 class EpicorError implements Exception {
-  const EpicorError(this.message, {this.detail, this.signedOut = false});
+  const EpicorError(this.message, {this.detail, this.signedOut = false, this.offline = false});
   final String message;
   final String? detail;
   final bool signedOut;
+  /// Network/timeout: worth retrying later as-is (the offline queue keeps it).
+  final bool offline;
 
   factory EpicorError.from(DioException e) {
     final code = e.response?.statusCode;
@@ -15,9 +17,9 @@ class EpicorError implements Exception {
     final detail = data is Map ? (data['ErrorMessage'] ?? data['Message'])?.toString() : null;
     switch (e.type) {
       case DioExceptionType.connectionTimeout || DioExceptionType.receiveTimeout || DioExceptionType.sendTimeout:
-        return const EpicorError('Epicor is taking too long. Try again.');
+        return const EpicorError('Epicor is taking too long. Try again.', offline: true);
       case DioExceptionType.connectionError:
-        return const EpicorError("Can't reach Epicor. Check the Wi-Fi and try again.");
+        return const EpicorError("Can't reach Epicor. Check the Wi-Fi and try again.", offline: true);
       case DioExceptionType.badCertificate:
         return const EpicorError('Secure connection failed. Ask IT to check this device.');
       default:

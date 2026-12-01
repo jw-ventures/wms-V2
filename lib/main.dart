@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'core/epicor/epicor_client.dart';
+import 'core/queue.dart';
 import 'core/session_store.dart';
+import 'features/picking/picking_repo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,5 +12,7 @@ Future<void> main() async {
   await store.load();
   final epicor = EpicorClient(store);
   await epicor.init();
-  runApp(WmsApp(store: store, epicor: epicor));
+  final picking = PickingRepo(epicor, store);
+  final queue = OfflineQueue(QueueDb(), {'pick': picking.post});
+  runApp(WmsApp(store: store, epicor: epicor, picking: picking, queue: queue));
 }

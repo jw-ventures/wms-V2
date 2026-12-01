@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/epicor/epicor_client.dart';
 import '../../core/mock.dart';
 import '../../core/scan.dart';
 import '../../core/session_store.dart';
@@ -34,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    if (context.read<EpicorClient>().signedIn) context.read<MockRepo>().refresh();
     final store = context.read<SessionStore>();
     final u = store.shift!.user;
     if (!store.prefs(u).tipsSeen) {
@@ -65,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       actions: [if (next != null) PrimaryButton('Start ${next.id}', arrow: true, onPressed: () => context.push('/task/${next.id}'))],
       children: [
+        if (repo.error != null) ...[WarnBox(title: "Couldn't load your picks", body: repo.error!), const SizedBox(height: 12)],
         Board(
           top: StatsRow([('${repo.done.length}', 'done today'), ('${repo.open.length}', 'waiting'), ('${repo.pending}', 'to sync')]),
           columns: const ['Your board', 'Zone', 'Status'],
@@ -122,6 +125,12 @@ class TasksScreen extends StatefulWidget {
 
 class _TasksScreenState extends State<TasksScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (context.read<EpicorClient>().signedIn) context.read<MockRepo>().refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
