@@ -9,6 +9,9 @@ import 'core/epicor/epicor_client.dart';
 import 'core/mock.dart';
 import 'core/queue.dart';
 import 'features/picking/data/picking_repo.dart';
+import 'features/receiving/bloc/receiving_bloc.dart';
+import 'features/receiving/data/receiving_repo.dart';
+import 'features/receiving/view/receiving_screens.dart';
 import 'features/auth/bloc/session_bloc.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -31,11 +34,12 @@ import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.receiving});
   final SessionStore store;
   final EpicorClient epicor;
   final PickingRepo picking;
   final OfflineQueue queue;
+  final ReceivingRepo? receiving;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -92,6 +96,7 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider.value(value: _session),
               BlocProvider(create: (_) => EnrolBloc(widget.store, widget.epicor)),
               BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
+              BlocProvider(create: (_) => ReceivingBloc(_repo, repo: widget.receiving, queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -183,6 +188,7 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
         GoRoute(path: '/m/receiving', builder: (_, _) => const ReceivingScreen()),
         GoRoute(path: '/m/asn/:id', builder: (_, st) => AsnDetailScreen(id: st.pathParameters['id']!), routes: [
           GoRoute(path: 'info', builder: (_, st) => AsnInfoScreen(id: st.pathParameters['id']!)),
+          GoRoute(path: 'line/:no', builder: (_, st) => ReceiveLineScreen(id: st.pathParameters['id']!, poLine: int.parse(st.pathParameters['no']!))),
         ]),
         GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen()),
         GoRoute(path: '/m/move', builder: (_, st) => MoveStockScreen(type: st.uri.queryParameters['type'] ?? 'location')),
