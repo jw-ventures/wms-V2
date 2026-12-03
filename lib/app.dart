@@ -15,6 +15,12 @@ import 'features/picked_orders/data/picked_orders_repo.dart';
 import 'features/receiving/bloc/receiving_bloc.dart';
 import 'features/receiving/data/receiving_repo.dart';
 import 'features/receiving/view/receiving_screens.dart';
+import 'features/move/bloc/move_bloc.dart';
+import 'features/move/data/move_repo.dart';
+import 'features/move/view/move_screen.dart';
+import 'features/putaway/bloc/putaway_bloc.dart';
+import 'features/putaway/data/putaway_repo.dart';
+import 'features/putaway/view/putaway_screens.dart';
 import 'features/auth/bloc/session_bloc.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -32,7 +38,6 @@ import 'features/lookup/data/lookup_repo.dart';
 import 'features/lookup/view/lookup_screens.dart';
 import 'features/me/view/me_screens.dart';
 import 'features/modules/view/gate_lookup.dart';
-import 'features/modules/view/inbound.dart';
 import 'features/modules/view/inventory.dart';
 import 'features/modules/view/outbound.dart';
 import 'features/modules/view/pack.dart';
@@ -42,12 +47,14 @@ import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.receiving});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.receiving, this.putaway, this.move});
   final SessionStore store;
   final EpicorClient epicor;
   final PickingRepo picking;
   final OfflineQueue queue;
   final ReceivingRepo? receiving;
+  final PutAwayRepo? putaway;
+  final MoveRepo? move;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -111,6 +118,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider(create: (_) => GroupPickBloc(_repo, widget.picking)),
               BlocProvider(create: (_) => PickedOrdersBloc(PickedOrdersRepo(widget.epicor, widget.store), queue: widget.queue)),
               BlocProvider(create: (_) => ReceivingBloc(_repo, repo: widget.receiving, queue: widget.queue)),
+              BlocProvider(create: (_) => PutAwayBloc(_repo, repo: widget.putaway, queue: widget.queue)),
+              BlocProvider(create: (_) => MoveBloc(repo: widget.move, queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -205,7 +214,9 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
           GoRoute(path: 'info', builder: (_, st) => AsnInfoScreen(id: st.pathParameters['id']!)),
           GoRoute(path: 'line/:no', builder: (_, st) => ReceiveLineScreen(id: st.pathParameters['id']!, poLine: int.parse(st.pathParameters['no']!))),
         ]),
-        GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen()),
+        GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen(), routes: [
+          GoRoute(path: ':grn', builder: (_, st) => PutAwayRunScreen(grn: st.pathParameters['grn']!)),
+        ]),
         GoRoute(path: '/m/move', builder: (_, st) => MoveStockScreen(type: st.uri.queryParameters['type'] ?? 'location')),
         GoRoute(path: '/m/counts', builder: (_, _) => const CountListScreen()),
         GoRoute(path: '/m/count/sweep', builder: (_, st) => RfidSweepScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),

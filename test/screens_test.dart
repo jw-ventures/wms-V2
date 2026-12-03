@@ -8,6 +8,8 @@ import 'package:jwl_wms/core/mock.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
+import 'package:jwl_wms/features/move/bloc/move_bloc.dart';
+import 'package:jwl_wms/features/putaway/bloc/putaway_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/features/picked_orders/bloc/picked_orders_bloc.dart';
 import 'package:jwl_wms/features/picked_orders/data/picked_orders_repo.dart';
@@ -48,8 +50,8 @@ void main() {
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',
     '/task/DO-1042', '/task/DO-1042/review', '/task/DO-1042/done', '/task/DO-1042/report',
-    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/asn/ASN-5521/line/2', '/m/putaway',
-    '/m/move?type=exbond', '/m/counts', '/m/count/sweep', '/m/count/hand', '/m/count/hand?row=S9&audit=1', '/m/audit', '/m/find', '/m/pack/DO-1042',
+    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/asn/ASN-5521/line/2', '/m/putaway', '/m/putaway/PA-2231',
+    '/m/move?type=exbond', '/m/move?type=pallet', '/m/move', '/m/counts', '/m/count/sweep', '/m/count/hand', '/m/count/hand?row=S9&audit=1', '/m/audit', '/m/find', '/m/pack/DO-1042',
     '/m/pack/DO-1042/details', '/m/pack/DO-1042/checklist', '/m/gate', '/m/gate/entry', '/m/gate/reject', '/m/part', '/m/stock',
     '/call/incoming', '/call/in', '/thread/Priya', '/notifications', '/broadcast',
     '/hub/map', '/hub/approvals', '/hub/assign', '/hub/devices', '/hub/kpis',
@@ -81,6 +83,8 @@ void main() {
             BlocProvider(create: (_) => GroupPickBloc(repo, PickingRepo(epicor, store))),
             BlocProvider(create: (_) => PickedOrdersBloc(PickedOrdersRepo(epicor, store))),
             BlocProvider(create: (_) => ReceivingBloc(repo)),
+            BlocProvider(create: (_) => PutAwayBloc(repo)),
+            BlocProvider(create: (_) => MoveBloc()),
           ], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
