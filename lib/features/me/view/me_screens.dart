@@ -6,6 +6,7 @@ import '../../../core/epicor/epicor_client.dart';
 import '../../../core/epicor/friendly_error.dart';
 import '../../../core/mock.dart';
 import '../../../core/queue.dart';
+import '../../auth/bloc/login_bloc.dart' show appVersion;
 import '../../../core/session_store.dart';
 import '../../../core/theme.dart';
 import '../../../widgets/board.dart';
@@ -271,7 +272,7 @@ class DeviceScreen extends StatelessWidget {
           const BoardRow('Battery', '[Battery]'),
           BoardRow('Enrolled', e.plantName.isEmpty ? e.plant : e.plantName),
           BoardRow('Server', e.host),
-          const BoardRow('App', '0.1.0'),
+          const BoardRow('App', appVersion),
           BoardRow('Waiting to sync', '${repo.pending}'),
         ]),
         const SizedBox(height: 8),

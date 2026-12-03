@@ -12,7 +12,7 @@ part 'login_event.dart';
 enum AfterLogin { onboarding, setPin, changePassword }
 
 /// Keep in step with `version:` in pubspec.yaml (a test checks it).
-const appVersion = '0.1.0';
+const appVersion = '2.0.0'; // v2 of the app, above v1's 1.xx scheme so v1's Epicor version gate lets it in
 
 /// True when the server's required version is newer than [app], compared
 /// number by number ("1.04.2026" > "0.1.0"). v1 blocked on any difference;
