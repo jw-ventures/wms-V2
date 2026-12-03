@@ -19,6 +19,8 @@ import 'features/enrol/view/enrol_screens.dart';
 import 'features/home/bloc/home_bloc.dart';
 import 'features/home/view/home_screens.dart';
 import 'features/hub/view/hub_screens.dart';
+import 'features/lookup/data/lookup_repo.dart';
+import 'features/lookup/view/lookup_screens.dart';
 import 'features/me/view/me_screens.dart';
 import 'features/modules/view/gate_lookup.dart';
 import 'features/modules/view/inbound.dart';
@@ -200,7 +202,7 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
           GoRoute(path: 'entry', builder: (_, _) => const VehicleEntryScreen()),
           GoRoute(path: 'reject', builder: (_, _) => const RejectVehicleScreen()),
         ]),
-        GoRoute(path: '/m/part', builder: (_, st) => PartInfoScreen(code: st.uri.queryParameters['code'] ?? 'JW-PT-88213')),
+        GoRoute(path: '/m/part', builder: (_, st) => PartInfoScreen(code: st.uri.queryParameters['code'] ?? '', by: LookupKind.values.asNameMap()[st.uri.queryParameters['by']] ?? LookupKind.part)),
         GoRoute(path: '/m/stock', builder: (_, _) => const StockStatusScreen()),
 
         // ---- phase 4: comms, supervisor, Me

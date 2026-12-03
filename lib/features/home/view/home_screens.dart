@@ -12,7 +12,6 @@ import '../../../widgets/bin_tiles.dart';
 import '../../../widgets/board.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/layout.dart';
-import '../../../widgets/status_board.dart';
 import '../../../widgets/task_widgets.dart';
 
 BoardLine taskLine(BuildContext context, Task t, {bool now = false, String? status}) => BoardLine(
@@ -242,66 +241,6 @@ class ScanScreen extends StatelessWidget {
           ]),
         ],
       ),
-    );
-  }
-}
-
-/// 21 · Scan result: entity board + suggested actions.
-class ScanResultScreen extends StatelessWidget {
-  const ScanResultScreen({super.key, required this.code});
-  final String code;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = context.read<MockRepo>();
-    final c = code.trim().toUpperCase();
-    final task = repo.tasks.where((t) => t.id == c).firstOrNull;
-    if (task != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => context.pushReplacement('/task/${task.id}'));
-      return const Scaffold(backgroundColor: C.paper);
-    }
-    // ponytail: pattern-based guess with sample values; real lookups go to Epicor (PartSvc, PCID, BinSvc) in phase 3.
-    final (kind, rows, primary, path) = switch (c) {
-      _ when c.startsWith('P-') => (
-          'Pallet',
-          const [BoardRow('Part', 'JW-PT-88213'), BoardRow('Qty', '48 EA'), BoardRow('Now at', 'DOCK 2 STAGING'), BoardRow('Goes to', 'C2-A-11-C', highlight: true)],
-          'Put away to C2-A-11-C',
-          '/task/PA-2231'
-        ),
-      _ when c.startsWith('JW-') => (
-          'Part',
-          const [BoardRow('Description', 'Hex bolt M10×40'), BoardRow('On hand', '312 EA'), BoardRow('Main bin', 'C3-B-32-B', highlight: true)],
-          'Part info',
-          '/m/part?code=$c'
-        ),
-      _ when RegExp(r'^[A-Z0-9]+-[A-Z]-\d+').hasMatch(c) => (
-          'Bin',
-          const [BoardRow('Parts', '2'), BoardRow('Units', '60 EA'), BoardRow('Status', 'Free', highlight: true)],
-          'Count this bin',
-          '/m/counts'
-        ),
-      _ => ('Unknown', [BoardRow('Code', c)], 'Scan again', '/scan'),
-    };
-    return AppPage(
-      top: const ListHeader('You scanned', close: true),
-      actions: [PrimaryButton(primary, arrow: true, onPressed: () => context.pushReplacement(path))],
-      children: [
-        StatusBoard(
-          title: '$kind · scan',
-          tag: kind == 'Pallet' ? const Tag('Not put away') : null,
-          rows: [BoardRow(kind, c, stacked: true), ...rows],
-        ),
-        const SizedBox(height: 12),
-        if (kind != 'Unknown')
-          Row(children: [
-            Expanded(child: TileButton('Move', Icons.swap_horiz, onPressed: () => context.push('/m/move?type=pallet'))),
-            const SizedBox(width: 8),
-            Expanded(child: TileButton('Part info', Icons.info_outline, onPressed: () => context.push('/m/part'))),
-            const SizedBox(width: 8),
-            Expanded(child: TileButton('Report', Icons.flag_outlined, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Open a task to report a problem on a line.'))))),
-          ]),
-        if (kind == 'Unknown') Text("This code isn't a bin, pallet, part or task we know.", style: T.body),
-      ],
     );
   }
 }
