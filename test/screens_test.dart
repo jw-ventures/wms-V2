@@ -7,6 +7,8 @@ import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
+import 'package:jwl_wms/features/move/bloc/move_bloc.dart';
+import 'package:jwl_wms/features/putaway/bloc/putaway_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/core/theme.dart';
 import 'package:jwl_wms/features/task_run/bloc/task_run_bloc.dart';
@@ -42,8 +44,8 @@ void main() {
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',
     '/task/DO-1042', '/task/DO-1042/review', '/task/DO-1042/done', '/task/DO-1042/report',
-    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/putaway',
-    '/m/move?type=exbond', '/m/counts', '/m/count/sweep', '/m/count/hand', '/m/audit', '/m/find', '/m/pack/DO-1042',
+    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/putaway', '/m/putaway/PA-2231',
+    '/m/move?type=exbond', '/m/move?type=pallet', '/m/move', '/m/counts', '/m/count/sweep', '/m/count/hand', '/m/audit', '/m/find', '/m/pack/DO-1042',
     '/m/pack/DO-1042/details', '/m/pack/DO-1042/checklist', '/m/gate', '/m/gate/entry', '/m/gate/reject', '/m/part', '/m/stock',
     '/call/incoming', '/call/in', '/thread/Priya', '/notifications', '/broadcast',
     '/hub/map', '/hub/approvals', '/hub/assign', '/hub/devices', '/hub/kpis',
@@ -69,7 +71,7 @@ void main() {
         providers: [RepositoryProvider.value(value: store), RepositoryProvider.value(value: epicor)],
         child: ChangeNotifierProvider.value(
           value: repo,
-          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo))], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
+          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo)), BlocProvider(create: (_) => PutAwayBloc(repo)), BlocProvider(create: (_) => MoveBloc())], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
       final bad = <String>[];

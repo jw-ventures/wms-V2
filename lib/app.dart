@@ -9,6 +9,12 @@ import 'core/epicor/epicor_client.dart';
 import 'core/mock.dart';
 import 'core/queue.dart';
 import 'features/picking/data/picking_repo.dart';
+import 'features/move/bloc/move_bloc.dart';
+import 'features/move/data/move_repo.dart';
+import 'features/move/view/move_screen.dart';
+import 'features/putaway/bloc/putaway_bloc.dart';
+import 'features/putaway/data/putaway_repo.dart';
+import 'features/putaway/view/putaway_screens.dart';
 import 'features/auth/bloc/session_bloc.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -31,11 +37,13 @@ import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.putaway, this.move});
   final SessionStore store;
   final EpicorClient epicor;
   final PickingRepo picking;
   final OfflineQueue queue;
+  final PutAwayRepo? putaway;
+  final MoveRepo? move;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -92,6 +100,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider.value(value: _session),
               BlocProvider(create: (_) => EnrolBloc(widget.store, widget.epicor)),
               BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
+              BlocProvider(create: (_) => PutAwayBloc(_repo, repo: widget.putaway, queue: widget.queue)),
+              BlocProvider(create: (_) => MoveBloc(repo: widget.move, queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -184,7 +194,9 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
         GoRoute(path: '/m/asn/:id', builder: (_, st) => AsnDetailScreen(id: st.pathParameters['id']!), routes: [
           GoRoute(path: 'info', builder: (_, st) => AsnInfoScreen(id: st.pathParameters['id']!)),
         ]),
-        GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen()),
+        GoRoute(path: '/m/putaway', builder: (_, _) => const PutAwayScreen(), routes: [
+          GoRoute(path: ':grn', builder: (_, st) => PutAwayRunScreen(grn: st.pathParameters['grn']!)),
+        ]),
         GoRoute(path: '/m/move', builder: (_, st) => MoveStockScreen(type: st.uri.queryParameters['type'] ?? 'location')),
         GoRoute(path: '/m/counts', builder: (_, _) => const CountListScreen()),
         GoRoute(path: '/m/count/sweep', builder: (_, st) => RfidSweepScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),

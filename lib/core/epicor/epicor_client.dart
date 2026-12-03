@@ -55,6 +55,8 @@ class EpicorClient {
   Future<dynamic> post(String path, Object body, {String company = '', String plant = ''}) async =>
       (await _authed((h) => _dio.post(_url(path), data: body, options: Options(headers: h)), company, plant)).data;
 
+  Future<dynamic> patch(String path, Object body) async => (await _authed((h) => _dio.patch(_url(path), data: body, options: Options(headers: h)), '', '')).data;
+
   // ---------- user, companies, plants (Padeghar 3D Stock pattern) ----------
 
   Future<EpicorUser> me(String user) async {
