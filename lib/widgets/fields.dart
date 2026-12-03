@@ -75,7 +75,8 @@ class _CardFieldState extends State<CardField> {
 
 /// Stand-alone 64px input with label above and a 1.5px `muted` border.
 class BoxField extends StatelessWidget {
-  const BoxField({super.key, required this.label, required this.controller, this.hint, this.lines = 1, this.mono = false});
+  const BoxField({super.key, required this.label, required this.controller, this.hint, this.lines = 1, this.mono = false, this.keyboard});
+  final TextInputType? keyboard;
   final String label;
   final String? hint;
   final TextEditingController controller;
@@ -93,6 +94,7 @@ class BoxField extends StatelessWidget {
         minLines: lines,
         maxLines: lines,
         autocorrect: false,
+        keyboardType: keyboard,
         style: mono ? T.value.copyWith(fontSize: 18) : T.body.copyWith(fontSize: 16, color: C.ink),
         decoration: InputDecoration(
           hintText: hint,

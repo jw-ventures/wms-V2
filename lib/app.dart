@@ -14,6 +14,9 @@ import 'core/session_store.dart';
 import 'core/theme.dart';
 import 'features/auth/view/auth_screens.dart';
 import 'features/comms/view/comms_screens.dart';
+import 'features/count/bloc/count_bloc.dart';
+import 'features/count/data/count_repo.dart';
+import 'features/count/view/count_screens.dart';
 import 'features/enrol/bloc/enrol_bloc.dart';
 import 'features/enrol/view/enrol_screens.dart';
 import 'features/home/bloc/home_bloc.dart';
@@ -94,6 +97,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider.value(value: _session),
               BlocProvider(create: (_) => EnrolBloc(widget.store, widget.epicor)),
               BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
+              BlocProvider(create: (_) => CountBloc(repo: CountRepo(widget.epicor, widget.store), queue: widget.queue)),
+              BlocProvider(create: (_) => AuditBloc(repo: CountRepo(widget.epicor, widget.store), queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -191,7 +196,7 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
         GoRoute(path: '/m/move', builder: (_, st) => MoveStockScreen(type: st.uri.queryParameters['type'] ?? 'location')),
         GoRoute(path: '/m/counts', builder: (_, _) => const CountListScreen()),
         GoRoute(path: '/m/count/sweep', builder: (_, st) => RfidSweepScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),
-        GoRoute(path: '/m/count/hand', builder: (_, st) => CountByHandScreen(bin: st.uri.queryParameters['bin'] ?? 'C3-B-32-B')),
+        GoRoute(path: '/m/count/hand', builder: (_, st) => CountByHandScreen(rowKey: st.uri.queryParameters['row'], audit: st.uri.queryParameters['audit'] == '1')),
         GoRoute(path: '/m/audit', builder: (_, _) => const AuditorScreen()),
         GoRoute(path: '/m/find', builder: (_, st) => FindItemScreen(code: st.uri.queryParameters['code'] ?? 'P-00412')),
         GoRoute(path: '/m/pack', builder: (_, _) => const PickedOrdersScreen()),
