@@ -14,6 +14,7 @@ import 'package:jwl_wms/features/picked_orders/data/picked_orders_repo.dart';
 import 'package:jwl_wms/features/picking/bloc/group_pick_bloc.dart';
 import 'package:jwl_wms/features/picking/data/picking_repo.dart';
 import 'package:jwl_wms/core/theme.dart';
+import 'package:jwl_wms/features/receiving/bloc/receiving_bloc.dart';
 import 'package:jwl_wms/features/task_run/bloc/task_run_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
@@ -47,7 +48,7 @@ void main() {
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',
     '/task/DO-1042', '/task/DO-1042/review', '/task/DO-1042/done', '/task/DO-1042/report',
-    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/putaway',
+    '/m/picks', '/m/group-pick', '/m/picked', '/m/unpick', '/m/receiving', '/m/asn/ASN-5521', '/m/asn/ASN-5521/info', '/m/asn/ASN-5521/line/2', '/m/putaway',
     '/m/move?type=exbond', '/m/counts', '/m/count/sweep', '/m/count/hand', '/m/count/hand?row=S9&audit=1', '/m/audit', '/m/find', '/m/pack/DO-1042',
     '/m/pack/DO-1042/details', '/m/pack/DO-1042/checklist', '/m/gate', '/m/gate/entry', '/m/gate/reject', '/m/part', '/m/stock',
     '/call/incoming', '/call/in', '/thread/Priya', '/notifications', '/broadcast',
@@ -79,6 +80,7 @@ void main() {
             BlocProvider(create: (_) => AuditBloc()),
             BlocProvider(create: (_) => GroupPickBloc(repo, PickingRepo(epicor, store))),
             BlocProvider(create: (_) => PickedOrdersBloc(PickedOrdersRepo(epicor, store))),
+            BlocProvider(create: (_) => ReceivingBloc(repo)),
           ], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
