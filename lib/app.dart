@@ -51,6 +51,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
 
   void _flush() {
     if (widget.epicor.signedIn) widget.queue.flush();
+    // Notices the 9-hour shift mark while the app is open.
+    if (widget.store.shift?.over ?? false) _session.add(const SessionRefreshed());
   }
 
   @override
@@ -111,6 +113,7 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
         if (!s.enrolled) return under('/enrol') ? null : '/enrol';
         if (!s.inShift) return under('/login') || under('/forgot') || under('/change-password') ? null : '/login';
         if (s.locked) return under('/unlock') || under('/end-shift') ? null : '/unlock';
+        if (s.shiftOver) return under('/end-shift') || under('/me/sync') ? null : '/end-shift';
         if (!s.hasPin) return under('/onboarding') || under('/set-pin') ? null : (s.onboarded ? '/set-pin' : '/onboarding');
         if (under('/enrol') || under('/login') || under('/unlock') || under('/onboarding')) return '/home';
         return null;

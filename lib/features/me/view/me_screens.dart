@@ -15,6 +15,8 @@ import '../../../widgets/layout.dart';
 import '../../../widgets/status_board.dart';
 import '../../../widgets/task_widgets.dart';
 
+String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
 /// P01 · Profile
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -43,7 +45,7 @@ class ProfileScreen extends StatelessWidget {
         StatusBoard(
           rows: [
             BoardRow('Plant', e.plantName.isEmpty ? e.plant : e.plantName),
-            BoardRow('Shift', p.shiftName.isEmpty ? '–' : p.shiftName),
+            BoardRow('Shift', '${_hm(s.started)} – ${_hm(s.ends)}'),
             BoardRow('Home zone', p.zone.isEmpty ? '–' : p.zone),
           ],
         ),

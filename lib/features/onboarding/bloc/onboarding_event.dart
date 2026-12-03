@@ -22,6 +22,6 @@ final class NoticeAccepted extends OnboardingEvent {
 }
 
 final class ProfileSubmitted extends OnboardingEvent {
-  const ProfileSubmitted(this.lang, this.shiftName, this.zone);
-  final String lang, shiftName, zone;
+  const ProfileSubmitted(this.lang, this.zone);
+  final String lang, zone;
 }

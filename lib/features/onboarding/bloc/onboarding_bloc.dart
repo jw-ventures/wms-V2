@@ -31,7 +31,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   }
 
   Future<void> _finish(ProfileSubmitted e, Emitter<OnboardingState> emit) async {
-    await _store.savePrefs(_user, _store.prefs(_user).copyWith(onboarded: true, lang: e.lang, shiftName: e.shiftName, zone: e.zone));
+    await _store.savePrefs(_user, _store.prefs(_user).copyWith(onboarded: true, lang: e.lang, zone: e.zone));
     emit(OnboardingState(step: state.step, done: true));
   }
 }

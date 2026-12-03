@@ -27,8 +27,9 @@ final class UnlockRequested extends SessionEvent {
 }
 
 final class PinSet extends SessionEvent {
-  const PinSet(this.pin);
+  const PinSet(this.pin, {this.shiftStart});
   final String pin;
+  final DateTime? shiftStart; // chosen on Set PIN; null keeps the login time
 }
 
 final class ShiftEnded extends SessionEvent {

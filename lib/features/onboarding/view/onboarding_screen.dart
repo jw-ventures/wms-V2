@@ -232,10 +232,9 @@ class _Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<_Profile> {
-  // Placeholders from the design until the plant gives real shift and zone lists.
-  static const _shifts = ['[Shift A]', '[Shift B]', '[Shift C]'];
+  // Placeholder zones until the plant gives the real list. Shifts are time-based (picked on Set PIN).
   static const _zones = ['[Zone 1]', '[Zone 2]', '[Zone 3]'];
-  String _lang = 'English', _shift = _shifts.first;
+  String _lang = 'English';
   String? _zone;
 
   @override
@@ -243,7 +242,7 @@ class _ProfileState extends State<_Profile> {
     final s = context.read<SessionStore>().shift!;
     return AppPage(
       actions: [
-        PrimaryButton('Continue', arrow: true, onPressed: () => context.read<OnboardingBloc>().add(ProfileSubmitted(_lang == 'English' ? 'en' : 'hi', _shift, _zone ?? ''))),
+        PrimaryButton('Continue', arrow: true, onPressed: () => context.read<OnboardingBloc>().add(ProfileSubmitted(_lang == 'English' ? 'en' : 'hi', _zone ?? ''))),
 
       ],
       children: [
@@ -268,8 +267,6 @@ class _ProfileState extends State<_Profile> {
         ]),
         const SizedBox(height: 24),
         ChoiceRow(label: 'Language', options: const ['English', 'हिन्दी'], selected: _lang, onSelected: (v) => setState(() => _lang = v)),
-        const SizedBox(height: 20),
-        ChoiceRow(label: 'Shift', options: _shifts, selected: _shift, onSelected: (v) => setState(() => _shift = v)),
         const SizedBox(height: 20),
         const Text('HOME ZONE', style: T.eyebrow),
         const SizedBox(height: 8),

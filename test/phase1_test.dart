@@ -39,6 +39,13 @@ void main() {
     expect(u(['G_SUP']).roleFrom(const {}), 'worker'); // nothing set up in Epicor yet
   });
 
+  test('shift is 9 hours from the chosen start and knows when it is over', () {
+    final s = Shift(user: 'U', name: 'U', started: DateTime(2026, 12, 3, 6));
+    expect(s.ends, DateTime(2026, 12, 3, 15));
+    expect(Shift(user: 'U', name: 'U', started: DateTime.now().subtract(const Duration(hours: 9, minutes: 1))).over, isTrue);
+    expect(Shift(user: 'U', name: 'U', started: DateTime.now()).over, isFalse);
+  });
+
   test('Epicor password encryption gives one 1024-bit RSA block, random each time', () {
     final a = EpicorCrypto.encrypt('Secret#1'), b = EpicorCrypto.encrypt('Secret#1');
     expect(base64.decode(a).length, 128);

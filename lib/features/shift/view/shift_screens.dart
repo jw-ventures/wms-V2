@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../auth/bloc/session_bloc.dart';
+import '../../../core/mock.dart';
 import '../../../core/session_store.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/layout.dart';
 import '../../../widgets/status_board.dart';
+import '../../auth/bloc/session_bloc.dart';
 
-/// 28 · End shift
+/// 28 · End shift. Also where the router sends the worker once the
+/// 9-hour shift is over; then "Stay logged in" is gone.
 class EndShiftScreen extends StatelessWidget {
   const EndShiftScreen({super.key});
 
@@ -17,27 +20,27 @@ class EndShiftScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.read<SessionStore>().shift!;
-    // ponytail: counts and the unsynced warning are wired to zero until tasks and
-    // the offline queue exist (phase 2).
-    const pending = 0;
+    final repo = context.watch<MockRepo>();
+    final over = context.select((SessionBloc b) => b.state.shiftOver);
+    final pending = repo.pending;
     return AppPage(
-      top: const TopBar(),
+      top: over ? null : const TopBar(),
       actions: [
-        SecondaryButton('Stay logged in', onPressed: () => context.pop()),
+        if (!over) SecondaryButton('Stay logged in', onPressed: () => context.pop()),
+        if (pending > 0) SecondaryButton('Waiting to sync ($pending)', onPressed: () => context.push('/me/sync')),
         PrimaryButton('End shift and log out', onPressed: () => context.read<SessionBloc>().add(const ShiftEnded())),
       ],
       children: [
-        const TitleBlock(title: 'End your shift?', body: "Here's what you did today."),
+        TitleBlock(title: over ? 'Your shift has ended' : 'End your shift?', body: over ? 'Your 9 hours are up. Log out so the next person can start.' : "Here's what you did today."),
         const SizedBox(height: 20),
         StatusBoard(rows: [
-          BoardRow('Shift', '${_hm(s.started)} – ${_hm(DateTime.now())}'),
-          const BoardRow('Tasks', '0'),
-          const BoardRow('Lines', '0'),
-          const BoardRow('Exceptions', '0', highlight: true),
+          BoardRow('Shift', '${_hm(s.started)} – ${_hm(s.ends)}'),
+          BoardRow('Tasks', '${repo.done.length}'),
+          BoardRow('Lines', '${repo.linesToday}'),
         ]),
         if (pending > 0) ...[
           const SizedBox(height: 12),
-          const WarnBox(title: '$pending items waiting to sync', body: 'Stay on Wi-Fi for a moment. Nothing is lost.'),
+          WarnBox(title: '$pending item${pending == 1 ? '' : 's'} waiting to sync', body: 'Stay on Wi-Fi for a moment. Nothing is lost.'),
         ],
       ],
     );

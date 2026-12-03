@@ -38,6 +38,8 @@ class SessionStore {
   Future<void> keepPassword(String p) => _s.write(key: 'shift_pw', value: p);
   Future<String?> password() => _s.read(key: 'shift_pw');
 
+  Future<void> setShiftStart(DateTime start) => startShift(shift!.copyWith(started: start));
+
   Future<void> setPin(String pin) async {
     final salt = base64.encode(List.generate(16, (_) => Random.secure().nextInt(256)));
     await startShift(shift!.copyWith(pinSalt: salt, pinHash: _hash(pin, salt)));
@@ -93,10 +95,16 @@ class Enrolment {
 class Shift {
   const Shift({required this.user, required this.name, required this.started, this.pinHash, this.pinSalt});
   final String user, name;
-  final DateTime started;
+  final DateTime started; // the start time the worker picked (default: login time)
+
+  /// Shifts are time-based: 9 hours from the chosen start, no fixed Day/Night names.
+  static const length = Duration(hours: 9);
+  DateTime get ends => started.add(length);
+  bool get over => DateTime.now().isAfter(ends);
   final String? pinHash, pinSalt;
 
-  Shift copyWith({String? pinHash, String? pinSalt}) => Shift(user: user, name: name, started: started, pinHash: pinHash ?? this.pinHash, pinSalt: pinSalt ?? this.pinSalt);
+  Shift copyWith({DateTime? started, String? pinHash, String? pinSalt}) =>
+      Shift(user: user, name: name, started: started ?? this.started, pinHash: pinHash ?? this.pinHash, pinSalt: pinSalt ?? this.pinSalt);
   Map<String, dynamic> toJson() => {'user': user, 'name': name, 'started': started.toIso8601String(), 'pinHash': pinHash, 'pinSalt': pinSalt};
   static Shift? tryParse(String? s) {
     if (s == null) return null;
@@ -108,21 +116,20 @@ class Shift {
 /// Per-user, per-device. `onboarded` decides whether login goes to onboarding.
 /// `noticeAcceptedAt` is the DPDP consent record (local until a backend exists).
 class UserPrefs {
-  const UserPrefs({this.tipsSeen = false, this.role = 'worker', this.onboarded = false, this.lang = 'en', this.shiftName = '', this.zone = '', this.noticeAcceptedAt});
+  const UserPrefs({this.tipsSeen = false, this.role = 'worker', this.onboarded = false, this.lang = 'en', this.zone = '', this.noticeAcceptedAt});
   final bool onboarded, tipsSeen;
   final String role; // worker | supervisor | manager | gate (mock until Epicor groups are mapped)
-  final String lang, shiftName, zone;
+  final String lang, zone;
   final String? noticeAcceptedAt;
 
-  UserPrefs copyWith({bool? tipsSeen, String? role, bool? onboarded, String? lang, String? shiftName, String? zone, String? noticeAcceptedAt}) => UserPrefs(
+  UserPrefs copyWith({bool? tipsSeen, String? role, bool? onboarded, String? lang, String? zone, String? noticeAcceptedAt}) => UserPrefs(
       tipsSeen: tipsSeen ?? this.tipsSeen,
       role: role ?? this.role,
       onboarded: onboarded ?? this.onboarded,
       lang: lang ?? this.lang,
-      shiftName: shiftName ?? this.shiftName,
       zone: zone ?? this.zone,
       noticeAcceptedAt: noticeAcceptedAt ?? this.noticeAcceptedAt);
-  Map<String, dynamic> toJson() => {'tipsSeen': tipsSeen, 'role': role, 'onboarded': onboarded, 'lang': lang, 'shiftName': shiftName, 'zone': zone, 'noticeAcceptedAt': noticeAcceptedAt};
+  Map<String, dynamic> toJson() => {'tipsSeen': tipsSeen, 'role': role, 'onboarded': onboarded, 'lang': lang, 'zone': zone, 'noticeAcceptedAt': noticeAcceptedAt};
   factory UserPrefs.fromJson(Map j) =>
-      UserPrefs(tipsSeen: j['tipsSeen'] ?? false, role: j['role'] ?? 'worker', onboarded: j['onboarded'] ?? false, lang: j['lang'] ?? 'en', shiftName: j['shiftName'] ?? '', zone: j['zone'] ?? '', noticeAcceptedAt: j['noticeAcceptedAt']);
+      UserPrefs(tipsSeen: j['tipsSeen'] ?? false, role: j['role'] ?? 'worker', onboarded: j['onboarded'] ?? false, lang: j['lang'] ?? 'en', zone: j['zone'] ?? '', noticeAcceptedAt: j['noticeAcceptedAt']);
 }

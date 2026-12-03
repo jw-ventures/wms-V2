@@ -32,6 +32,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         hasPin: s.shift?.pinHash != null,
         locked: s.locked,
         onboarded: s.shift != null && s.prefs(s.shift!.user).onboarded,
+        shiftOver: s.shift?.over ?? false,
       );
 
   void _lock(Emitter<SessionState> emit) {
@@ -42,7 +43,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   void _resumed(AppResumed e, Emitter<SessionState> emit) {
     final p = _pausedAt;
     _pausedAt = null;
-    if (p != null && state.hasPin && DateTime.now().difference(p) >= idleLock) _lock(emit);
+    if (p != null && state.hasPin && DateTime.now().difference(p) >= idleLock) return _lock(emit);
+    emit(_from(store)); // picks up a shift that ended while the app was away
   }
 
   /// Unlocks; renews the Epicor session with the shift password if the token
@@ -62,6 +64,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   }
 
   Future<void> _pinSet(PinSet e, Emitter<SessionState> emit) async {
+    if (e.shiftStart != null) await store.setShiftStart(e.shiftStart!);
     await store.setPin(e.pin);
     emit(_from(store));
   }

@@ -255,11 +255,26 @@ class SetPinScreen extends StatefulWidget {
 
 class _SetPinScreenState extends State<SetPinScreen> {
   String? _first, _error;
+  DateTime? _start; // shift start the worker picked; null = as logged in
+
+  String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickStart(DateTime current) async {
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(current), helpText: 'Shift starts at');
+    if (t == null) return;
+    final now = DateTime.now();
+    var start = DateTime(now.year, now.month, now.day, t.hour, t.minute);
+    // A start later than now means it began yesterday evening (night shift).
+    if (start.isAfter(now.add(const Duration(minutes: 30)))) start = start.subtract(const Duration(days: 1));
+    setState(() => _start = start);
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = context.read<SessionStore>();
     final e = store.enrolment!;
+    final firstPin = store.shift?.pinHash == null; // shift start is chosen once, with the first PIN
+    final start = _start ?? store.shift?.started ?? DateTime.now();
     final page = AppPage(
       top: Align(
         alignment: Alignment.centerLeft,
@@ -278,7 +293,33 @@ class _SetPinScreenState extends State<SetPinScreen> {
           hindi: '4 अंकों का पिन',
           body: 'Unlock quickly after a break. It ends when you log out.',
         ),
-        const SizedBox(height: 48),
+        if (firstPin) ...[
+          const SizedBox(height: 20),
+          // 9-hour shift from the time the worker picks; no fixed Day/Night shifts.
+          Material(
+            color: C.card,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.muted, width: 1.5)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _pickStart(start),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('YOUR SHIFT · 9 HOURS', style: T.eyebrow),
+                      const SizedBox(height: 4),
+                      Text('${_hm(start)} – ${_hm(start.add(Shift.length))}', style: T.value),
+                    ]),
+                  ),
+                  const Text('Change', style: T.strong),
+                  const Icon(Icons.chevron_right),
+                ]),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 32),
         PinPad(
           key: ValueKey(_first),
           error: _error,
@@ -287,7 +328,7 @@ class _SetPinScreenState extends State<SetPinScreen> {
             if (pin != _first) return setState(() => (_first = null, _error = "PINs didn't match. Start again."));
             final bloc = context.read<SessionBloc>();
             final changing = bloc.state.hasPin; // from Settings: already have one
-            bloc.add(PinSet(pin));
+            bloc.add(PinSet(pin, shiftStart: _start));
             if (changing) context.go('/home');
           },
         ),
