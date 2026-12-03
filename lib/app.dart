@@ -24,18 +24,25 @@ import 'features/modules/view/gate_lookup.dart';
 import 'features/modules/view/inbound.dart';
 import 'features/modules/view/inventory.dart';
 import 'features/modules/view/outbound.dart';
-import 'features/modules/view/pack.dart';
+import 'features/pack/bloc/pack_bloc.dart';
+import 'features/pack/data/pack_repo.dart';
+import 'features/pack/view/pack_screens.dart';
+import 'features/gate/bloc/gate_bloc.dart';
+import 'features/gate/data/gate_repo.dart';
+import 'features/gate/view/gate_screens.dart';
 import 'features/onboarding/view/onboarding_screen.dart';
 import 'features/shift/view/shift_screens.dart';
 import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.pack, this.gate});
   final SessionStore store;
   final EpicorClient epicor;
   final PickingRepo picking;
   final OfflineQueue queue;
+  final PackRepo? pack;
+  final GateRepo? gate;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -92,6 +99,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider.value(value: _session),
               BlocProvider(create: (_) => EnrolBloc(widget.store, widget.epicor)),
               BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
+              BlocProvider(create: (_) => PackBloc(repo: widget.pack, queue: widget.queue, store: widget.store)),
+              BlocProvider(create: (_) => GateBloc(repo: widget.gate, queue: widget.queue, store: widget.store)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),

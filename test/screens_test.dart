@@ -6,7 +6,9 @@ import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
+import 'package:jwl_wms/features/gate/bloc/gate_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
+import 'package:jwl_wms/features/pack/bloc/pack_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/core/theme.dart';
 import 'package:jwl_wms/features/task_run/bloc/task_run_bloc.dart';
@@ -69,7 +71,7 @@ void main() {
         providers: [RepositoryProvider.value(value: store), RepositoryProvider.value(value: epicor)],
         child: ChangeNotifierProvider.value(
           value: repo,
-          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo))], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
+          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo)), BlocProvider(create: (_) => PackBloc()), BlocProvider(create: (_) => GateBloc())], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
       final bad = <String>[];
