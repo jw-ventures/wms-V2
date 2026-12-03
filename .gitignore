@@ -54,3 +54,6 @@ google-services.json
 
 # graphify
 graphify-out/
+
+# agent worktrees
+.claude/worktrees/
