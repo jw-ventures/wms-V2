@@ -9,6 +9,9 @@ import 'core/epicor/epicor_client.dart';
 import 'core/mock.dart';
 import 'core/queue.dart';
 import 'features/picking/data/picking_repo.dart';
+import 'features/picking/bloc/group_pick_bloc.dart';
+import 'features/picked_orders/bloc/picked_orders_bloc.dart';
+import 'features/picked_orders/data/picked_orders_repo.dart';
 import 'features/auth/bloc/session_bloc.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -101,6 +104,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider(create: (_) => HomeBloc(_repo, picking: widget.picking, queue: widget.queue)),
               BlocProvider(create: (_) => CountBloc(repo: CountRepo(widget.epicor, widget.store), queue: widget.queue)),
               BlocProvider(create: (_) => AuditBloc(repo: CountRepo(widget.epicor, widget.store), queue: widget.queue)),
+              BlocProvider(create: (_) => GroupPickBloc(_repo, widget.picking)),
+              BlocProvider(create: (_) => PickedOrdersBloc(PickedOrdersRepo(widget.epicor, widget.store), queue: widget.queue)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
@@ -189,7 +194,7 @@ GoRouter buildRouter(SessionBloc session, MockRepo repo) => GoRouter(
         GoRoute(path: '/m/picks', builder: (_, st) => PickListScreen(id: st.uri.queryParameters['id'])),
         GoRoute(path: '/m/group-pick', builder: (_, _) => const GroupPickScreen()),
         GoRoute(path: '/m/picked', builder: (_, _) => const PickedOrdersScreen()),
-        GoRoute(path: '/m/unpick', builder: (_, _) => const UnpickScreen()),
+        GoRoute(path: '/m/unpick', builder: (_, st) => UnpickScreen(row: st.extra as Map<String, dynamic>?)),
         GoRoute(path: '/m/receiving', builder: (_, _) => const ReceivingScreen()),
         GoRoute(path: '/m/asn/:id', builder: (_, st) => AsnDetailScreen(id: st.pathParameters['id']!), routes: [
           GoRoute(path: 'info', builder: (_, st) => AsnInfoScreen(id: st.pathParameters['id']!)),

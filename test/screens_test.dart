@@ -9,6 +9,10 @@ import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
+import 'package:jwl_wms/features/picked_orders/bloc/picked_orders_bloc.dart';
+import 'package:jwl_wms/features/picked_orders/data/picked_orders_repo.dart';
+import 'package:jwl_wms/features/picking/bloc/group_pick_bloc.dart';
+import 'package:jwl_wms/features/picking/data/picking_repo.dart';
 import 'package:jwl_wms/core/theme.dart';
 import 'package:jwl_wms/features/task_run/bloc/task_run_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -70,7 +74,12 @@ void main() {
         providers: [RepositoryProvider.value(value: store), RepositoryProvider.value(value: epicor)],
         child: ChangeNotifierProvider.value(
           value: repo,
-          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo)), BlocProvider(create: (_) => CountBloc()), BlocProvider(create: (_) => AuditBloc())], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
+          child: MultiBlocProvider(providers: [BlocProvider.value(value: session), BlocProvider(create: (_) => HomeBloc(repo)),
+            BlocProvider(create: (_) => CountBloc()),
+            BlocProvider(create: (_) => AuditBloc()),
+            BlocProvider(create: (_) => GroupPickBloc(repo, PickingRepo(epicor, store))),
+            BlocProvider(create: (_) => PickedOrdersBloc(PickedOrdersRepo(epicor, store))),
+          ], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));
       final bad = <String>[];
