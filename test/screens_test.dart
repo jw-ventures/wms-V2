@@ -10,6 +10,8 @@ import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
 import 'package:jwl_wms/features/move/bloc/move_bloc.dart';
 import 'package:jwl_wms/features/putaway/bloc/putaway_bloc.dart';
+import 'package:jwl_wms/features/gate/bloc/gate_bloc.dart';
+import 'package:jwl_wms/features/pack/bloc/pack_bloc.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/features/picked_orders/bloc/picked_orders_bloc.dart';
 import 'package:jwl_wms/features/picked_orders/data/picked_orders_repo.dart';
@@ -85,6 +87,8 @@ void main() {
             BlocProvider(create: (_) => ReceivingBloc(repo)),
             BlocProvider(create: (_) => PutAwayBloc(repo)),
             BlocProvider(create: (_) => MoveBloc()),
+            BlocProvider(create: (_) => PackBloc()),
+            BlocProvider(create: (_) => GateBloc()),
           ], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
         ),
       ));

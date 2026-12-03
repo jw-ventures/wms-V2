@@ -37,17 +37,21 @@ import 'features/hub/view/hub_screens.dart';
 import 'features/lookup/data/lookup_repo.dart';
 import 'features/lookup/view/lookup_screens.dart';
 import 'features/me/view/me_screens.dart';
-import 'features/modules/view/gate_lookup.dart';
 import 'features/modules/view/inventory.dart';
 import 'features/modules/view/outbound.dart';
-import 'features/modules/view/pack.dart';
+import 'features/pack/bloc/pack_bloc.dart';
+import 'features/pack/data/pack_repo.dart';
+import 'features/pack/view/pack_screens.dart';
+import 'features/gate/bloc/gate_bloc.dart';
+import 'features/gate/data/gate_repo.dart';
+import 'features/gate/view/gate_screens.dart';
 import 'features/onboarding/view/onboarding_screen.dart';
 import 'features/shift/view/shift_screens.dart';
 import 'features/task_run/view/task_run_screens.dart';
 import 'widgets/task_widgets.dart';
 
 class WmsApp extends StatefulWidget {
-  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.receiving, this.putaway, this.move});
+  const WmsApp({super.key, required this.store, required this.epicor, required this.picking, required this.queue, this.receiving, this.putaway, this.move, this.pack, this.gate});
   final SessionStore store;
   final EpicorClient epicor;
   final PickingRepo picking;
@@ -55,6 +59,8 @@ class WmsApp extends StatefulWidget {
   final ReceivingRepo? receiving;
   final PutAwayRepo? putaway;
   final MoveRepo? move;
+  final PackRepo? pack;
+  final GateRepo? gate;
 
   @override
   State<WmsApp> createState() => _WmsAppState();
@@ -120,6 +126,8 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
               BlocProvider(create: (_) => ReceivingBloc(_repo, repo: widget.receiving, queue: widget.queue)),
               BlocProvider(create: (_) => PutAwayBloc(_repo, repo: widget.putaway, queue: widget.queue)),
               BlocProvider(create: (_) => MoveBloc(repo: widget.move, queue: widget.queue)),
+              BlocProvider(create: (_) => PackBloc(repo: widget.pack, queue: widget.queue, store: widget.store)),
+              BlocProvider(create: (_) => GateBloc(repo: widget.gate, queue: widget.queue, store: widget.store)),
             ],
             child: MaterialApp.router(title: 'JWL Warehouse', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false),
           ),
