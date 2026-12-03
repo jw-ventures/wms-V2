@@ -26,6 +26,7 @@ void main() {
     when(() => e.me(any())).thenAnswer((_) async => const EpicorUser('JWL166', 'Ravi K.', 'JWL', [Company('JWL', 'JWL', 'Padegh')]));
     when(() => e.plants(any())).thenAnswer((_) async => const [Plant('JWL', 'Padegh', 'Padeghar')]);
     when(() => e.roleGroups()).thenAnswer((_) async => const {});
+    when(() => e.get(any())).thenAnswer((_) async => {'JWL_WMS_Version_c': ''}); // no version gate
     final session = SessionBloc(store, e);
     final repo = MockRepo();
     final router = buildRouter(session, repo);

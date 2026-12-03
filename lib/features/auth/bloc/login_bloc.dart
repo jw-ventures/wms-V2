@@ -11,6 +11,22 @@ part 'login_event.dart';
 /// Result of a successful login; `changePassword` carries the user in [LoginBloc.pendingUser].
 enum AfterLogin { onboarding, setPin, changePassword }
 
+/// Keep in step with `version:` in pubspec.yaml (a test checks it).
+const appVersion = '0.1.0';
+
+/// True when the server's required version is newer than [app], compared
+/// number by number ("1.04.2026" > "0.1.0"). v1 blocked on any difference;
+/// v2 only blocks when it is behind.
+bool needsUpdate(String server, String app) {
+  List<int> parts(String v) => [for (final p in v.trim().split('.')) int.tryParse(p.replaceAll(RegExp(r'\D'), '')) ?? 0];
+  final s = parts(server), a = parts(app);
+  for (var i = 0; i < s.length || i < a.length; i++) {
+    final d = (i < s.length ? s[i] : 0) - (i < a.length ? a[i] : 0);
+    if (d != 0) return d > 0;
+  }
+  return false;
+}
+
 /// 03 · Log in. Signs in, then checks the user may work in the enrolled
 /// company and that the plant exists there (same lookups as the 3D Stock page).
 class LoginBloc extends Bloc<LoginSubmitted, SubmitState> {
@@ -28,6 +44,10 @@ class LoginBloc extends Bloc<LoginSubmitted, SubmitState> {
     final e = _store.enrolment!;
     try {
       await _epicor.signIn(e.server, user, ev.password);
+      final need = await _requiredVersion(e.company);
+      if (need.isNotEmpty && needsUpdate(need, appVersion)) {
+        throw EpicorError('This app is out of date (version $appVersion, Epicor needs $need). Ask IT to update it.');
+      }
       final me = await _epicor.me(user);
       if (!me.companies.any((c) => c.id == e.company)) {
         throw EpicorError("Your Epicor login isn't set up for ${e.company}. Ask IT.");
@@ -51,6 +71,17 @@ class LoginBloc extends Bloc<LoginSubmitted, SubmitState> {
     } catch (err) {
       _epicor.signOut();
       emit(SubmitState(error: friendly(err)));
+    }
+  }
+
+  /// Company.JWL_WMS_Version_c, as v1's GetServerAppVersionAsync. Blank or
+  /// unreadable means no check, as in v1.
+  Future<String> _requiredVersion(String company) async {
+    try {
+      final j = await _epicor.get("/api/v1/Erp.BO.CompanySvc/Companies('${Uri.encodeComponent(company.replaceAll("'", "''"))}')");
+      return '${(j is Map ? j['JWL_WMS_Version_c'] : null) ?? ''}'.trim();
+    } on EpicorError {
+      return '';
     }
   }
 }
