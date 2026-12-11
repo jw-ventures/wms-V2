@@ -48,6 +48,25 @@ void main() {
     await b.close();
   });
 
+  test('task run: confirming 0 records a full short and moves on (#12); over-pick is capped (#5)', () async {
+    final t = Task('T-2', TaskType.pick, 'C3', '11:00', lines: [TaskLine(1, 'P1', 'd', 'B1', 2), TaskLine(2, 'P2', 'd', 'B2', 3)]);
+    final b = TaskRunBloc(t);
+    Future<RunState> send(TaskRunEvent e) async {
+      b.add(e);
+      await Future<void>.delayed(Duration.zero);
+      return b.state;
+    }
+
+    await send(const ItemScanned('B1'));
+    await send(const ItemScanned('P1'));
+    expect((await send(const ItemScanned('P1'))).qty, 2); // extra scans stop at the asked qty
+    expect((await send(const QtyChanged(9))).qty, 2);
+    await send(const QtyChanged(0));
+    final n = await send(const QtyConfirmed());
+    expect((t.lines[0].problem, n.line), ('Short 2', 1));
+    await b.close();
+  });
+
   // Every screen builds at phone size without throwing or overflowing.
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',

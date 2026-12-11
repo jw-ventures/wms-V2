@@ -24,7 +24,7 @@ class TaskRunBloc extends Bloc<TaskRunEvent, RunState> {
   final Task task;
 
   static RunState _start(Task t) {
-    final i = t.lines.indexWhere((l) => l.done == 0 && !l.skipped).clamp(0, t.lines.length - 1);
+    final i = t.lines.indexWhere((l) => l.open).clamp(0, t.lines.length - 1);
     return RunState(line: i, step: RunStep.bin, qty: t.type == TaskType.count ? 0 : t.lines[i].asked);
   }
 
@@ -58,13 +58,15 @@ class TaskRunBloc extends Bloc<TaskRunEvent, RunState> {
   }
 
   void _confirm(QtyConfirmed e, Emitter<RunState> emit) {
-    current.done = state.qty;
+    current
+      ..done = state.qty
+      ..confirmed = true;
     if (state.qty < current.asked && !blind) current.problem ??= 'Short ${current.asked - state.qty}';
     _advance(emit);
   }
 
   void _advance(Emitter<RunState> emit) {
-    final next = task.lines.indexWhere((l) => l.done == 0 && !l.skipped);
+    final next = task.lines.indexWhere((l) => l.open);
     if (next < 0) return emit(state.copy(finished: true));
     emit(state.copy(line: next, step: RunStep.bin, clearWrong: true, qty: blind ? 0 : task.lines[next].asked));
   }

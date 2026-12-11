@@ -26,7 +26,7 @@ class PickListScreen extends StatelessWidget {
     final picks = repo.ofType(TaskType.pick);
     final t = id == null ? picks.firstOrNull : repo.byId(id!);
     if (t == null) return const EmptyModule('Pick list', 'No picks waiting.');
-    final cur = t.lines.indexWhere((l) => l.done == 0 && !l.skipped);
+    final cur = t.lines.indexWhere((l) => l.open);
     return AppPage(
       top: ModuleHead(kicker: 'Pick · ${t.customer}', title: t.id, urgent: t.urgent),
       actions: [PrimaryButton(cur < 0 ? 'Review ${t.id}' : 'Continue · line ${cur + 1}', arrow: true, onPressed: () => context.push(cur < 0 ? '/task/${t.id}/review' : '/task/${t.id}'))],

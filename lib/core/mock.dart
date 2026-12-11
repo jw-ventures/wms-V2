@@ -29,7 +29,12 @@ class TaskLine {
   final String part, desc, bin, lot, uom;
   final int asked;
   int done = 0;
+  /// Qty confirmed (even 0, a full short), so the run moves on (issue #12).
+  bool confirmed = false;
   bool skipped = false;
+
+  /// Still to do in a task run.
+  bool get open => !confirmed && !skipped && done == 0;
   String? problem;
   // Epicor material-queue keys (null for sample data)
   String? rowId;
