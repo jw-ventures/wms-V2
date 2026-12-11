@@ -282,7 +282,7 @@ class _Shell extends StatelessWidget {
       bottomNavigationBar: NavBar(
         role: repo.role,
         index: nav,
-        badge: MockRepo.alerts.length,
+        badge: repo.samples ? MockRepo.alerts.length : 0, // no sample alerts in the app (issue #9)
         onTap: (i) => i == 2 ? context.push('/scan') : shell.goBranch(i < 2 ? i : i - 1, initialLocation: i == nav),
       ),
     );

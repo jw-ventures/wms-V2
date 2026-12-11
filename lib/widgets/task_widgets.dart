@@ -344,3 +344,16 @@ class ChipChoice extends StatelessWidget {
         ]),
       ]);
 }
+
+/// Stands in for a screen whose data needs the coming chat/notification
+/// backend, so the app shows no sample people, alerts or numbers (issue #9).
+class EmptyFeature extends StatelessWidget {
+  const EmptyFeature(this.title, {super.key, this.back = true, this.body = 'This needs the team and notifications service, which is not connected yet.'});
+  final String title, body;
+  final bool back;
+  @override
+  Widget build(BuildContext context) => AppPage(
+        top: ListHeader(title, back: back),
+        children: [const SizedBox(height: 24), TitleBlock(title: 'Nothing here yet', body: body)],
+      );
+}

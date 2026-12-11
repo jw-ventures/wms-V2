@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
+import 'package:jwl_wms/features/hub/view/hub_screens.dart';
+import 'package:jwl_wms/features/comms/view/comms_screens.dart';
 import 'package:jwl_wms/widgets/task_widgets.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
@@ -87,6 +89,14 @@ void main() {
     expect(DecimalQtyStepper.show(2.25), '2.25');
   });
 
+  testWidgets('without sample data, team, alerts, hub and KPI screens show an empty state (#9)', (tester) async {
+    for (final w in const <Widget>[TeamScreen(), NotificationsScreen(), HubScreen(), LiveMapScreen(), ApprovalsScreen(), AssignScreen(), DevicesScreen(), KpiScreen()]) {
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: MockRepo(), child: MaterialApp(theme: buildTheme(), home: w)));
+      expect(find.text('Nothing here yet'), findsOneWidget, reason: '${w.runtimeType}');
+      expect(find.textContaining('Priya'), findsNothing);
+    }
+  });
+
   // Every screen builds at phone size without throwing or overflowing.
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',
@@ -108,7 +118,7 @@ void main() {
       when(() => s.write(key: any(named: 'key'), value: any(named: 'value'))).thenAnswer((_) async {});
       final store = SessionStore(s)
         ..enrolment = const Enrolment(server: 'https://x.test/e', company: 'JWL', plant: 'Padegh', plantName: 'Padeghar')
-        ..shift = Shift(user: 'JWL166', name: 'Ravi K.', started: DateTime(2026, 12, 1, 6), pinHash: 'h', pinSalt: 's');
+        ..shift = Shift(user: 'JWL166', name: 'Ravi K.', started: DateTime.now(), pinHash: 'h', pinSalt: 's'); // a fixed past date made every route redirect to End shift
       await store.savePrefs('JWL166', const UserPrefs(onboarded: true, tipsSeen: true));
       final epicor = EpicorClient(store);
       final repo = MockRepo(samples: samples)..role = role;
