@@ -34,7 +34,7 @@ Future<void> main() async {
     'move': move.post,
     'pack': pack.post,
     'gate': gate.post,
-  });
+  }, user: () => store.shift?.user);
   runApp(WmsApp(
       store: store, epicor: epicor, picking: picking, queue: queue, receiving: receiving, putaway: putaway, move: move, pack: pack, gate: gate));
 }

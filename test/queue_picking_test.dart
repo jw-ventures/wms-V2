@@ -51,6 +51,19 @@ void main() {
     await q.db.close();
   });
 
+  test('queue: a job only posts under the user who made it (#8)', () async {
+    var who = 'A';
+    final sent = <String>[];
+    final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'x': (p) async => sent.add('${p['n']}:$who')}, user: () => who);
+    await q.db.into(q.db.jobs).insert(JobsCompanion.insert(kind: 'x', label: 'T · 1', payload: '{"n":1,"_user":"B"}'));
+    await q.add('x', 'T · 2', {'n': 2});
+    expect(sent, ['2:A']); // B's job waits
+    who = 'B';
+    await q.flush();
+    expect(sent, ['2:A', '1:B']);
+    await q.db.close();
+  });
+
   test('a write that timed out waiting for the answer is not treated as offline (#2)', () {
     DioException timeout(String method) => DioException(requestOptions: RequestOptions(path: '/x', method: method), type: DioExceptionType.receiveTimeout);
     final post = EpicorError.from(timeout('POST'));
