@@ -26,7 +26,7 @@ class GateQueueScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = context.read<SessionStore>().enrolment!;
-    final list = MockRepo.vehicles.where((v) => history ? v.status == 'Left' : v.status != 'Left').toList();
+    final list = context.watch<MockRepo>().vehicles.where((v) => history ? v.status == 'Left' : v.status != 'Left').toList();
     return AppPage(
       top: Padding(
         padding: const EdgeInsets.only(bottom: 16),
@@ -38,13 +38,17 @@ class GateQueueScreen extends StatelessWidget {
       actions: [if (!history) PrimaryButton('Check in vehicle', arrow: true, onPressed: () => context.push('/m/gate/entry'))],
       children: [
         Board(
-          top: StatsRow([('${list.where((v) => v.status == 'At gate').length}', 'at the gate'), ('4', 'inside'), ('11', 'out today')]),
+          top: StatsRow([('${list.where((v) => v.status == 'At gate').length}', 'at the gate'), ('${list.where((v) => v.status == 'Inside').length}', 'inside'), ('${list.where((v) => v.status == 'Left').length}', 'out today')]),
           columns: const ['Vehicle · for', 'Dock', 'Status'],
           rows: [
             for (final (i, v) in list.indexed)
               BoardLine(title: v.number, sub: '${v.kind == 'Coming in' ? 'In' : 'Out'} · ${v.party.split(' · ').last}', cells: ['DK${i + 1}', v.status.toUpperCase()], now: !history && i == 0, onTap: history ? null : () => context.push('/m/gate/entry')),
           ],
         ),
+        if (list.isEmpty) ...[
+          const SizedBox(height: 24),
+          TitleBlock(title: history ? 'No history here yet' : 'No vehicle list yet', body: 'Scan the gate pass to check a vehicle in or out.'),
+        ],
       ],
     );
   }

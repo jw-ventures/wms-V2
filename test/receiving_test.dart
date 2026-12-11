@@ -112,7 +112,7 @@ void main() {
 
   test('bloc: a received line goes through the queue and updates the ASN', () async {
     final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'grn': repo.post});
-    final b = ReceivingBloc(MockRepo(), repo: repo, queue: q);
+    final b = ReceivingBloc(MockRepo(samples: true), repo: repo, queue: q);
     b.state.asns
       ..clear()
       ..add(asn..lines.add(line));
@@ -125,7 +125,7 @@ void main() {
   });
 
   test('bloc: missing pallet is refused without touching Epicor', () async {
-    final b = ReceivingBloc(MockRepo());
+    final b = ReceivingBloc(MockRepo(samples: true));
     final id = b.state.asns.first.id;
     b.add(LineReceived(id, 1, const ReceiveInput(qty: 1, bin: 'B', pcid: '')));
     final s = await b.stream.firstWhere((s) => s.result != null);

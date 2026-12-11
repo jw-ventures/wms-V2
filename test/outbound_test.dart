@@ -77,7 +77,7 @@ void main() {
         return {'value': [{'WhseBin_WarehouseCode': 'WT'}]};
       });
       when(() => e.post(any(), any())).thenAnswer((i) async => (i.positionalArguments[0] as String).endsWith('VerifyMtlQueueExists') ? {'returnObj': true} : {});
-      final tasks = MockRepo();
+      final tasks = MockRepo(samples: true);
       final b = GroupPickBloc(tasks, repo);
       b.add(const GroupPicksLoaded());
       await Future<void>.delayed(Duration.zero);

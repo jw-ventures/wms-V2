@@ -163,7 +163,7 @@ void main() {
     }
 
     test('put-away sample: scan pallet, scan bin → done, mock line marked', () async {
-      final mock = MockRepo();
+      final mock = MockRepo(samples: true);
       final b = PutAwayBloc(mock);
       final s = await run<PutAwayState>(b, [const PutAwayGrnOpened('PA-2231'), const PutAwayScanned('p-00412'), const PutAwayScanned('C2-A-11-C')]);
       expect(s.done, {'P-00412'});
@@ -175,7 +175,7 @@ void main() {
 
     test('put-away real: a refused job shows Epicor\'s message and the pallet stays open', () async {
       final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'putaway': (_) async => throw const EpicorError('Bin is locked')});
-      final b = PutAwayBloc(MockRepo(), repo: PutAwayRepo(e, store), queue: q);
+      final b = PutAwayBloc(MockRepo(samples: true), repo: PutAwayRepo(e, store), queue: q);
       when(() => e.get(any(that: contains('VSApp_PutawayDetails')))).thenAnswer((_) async => {'value': [{'MtlQueue_PCID': 'P-1', 'MtlQueue_ToBinNum': 'B-1'}]});
       final s = await run<PutAwayState>(b, [const PutAwayGrnOpened('GRN-1'), const PutAwayScanned('P-1'), const PutAwayScanned('B-2')]);
       expect(s.done, isEmpty);

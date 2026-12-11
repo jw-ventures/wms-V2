@@ -60,8 +60,8 @@ void main() {
     '/me/sync', '/me/settings', '/me/plant', '/me/device', '/me/notice', '/end-shift', '/set-pin',
   ];
 
-  for (final role in Role.values) {
-    testWidgets('all screens build · ${role.name}', (tester) async {
+  for (final (samples, role) in [for (final x in [true, false]) for (final r in Role.values) (x, r)]) {
+    testWidgets('all screens build · ${role.name}${samples ? '' : ' · no sample data (#9)'}', (tester) async {
       tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -72,7 +72,7 @@ void main() {
         ..shift = Shift(user: 'JWL166', name: 'Ravi K.', started: DateTime(2026, 12, 1, 6), pinHash: 'h', pinSalt: 's');
       await store.savePrefs('JWL166', const UserPrefs(onboarded: true, tipsSeen: true));
       final epicor = EpicorClient(store);
-      final repo = MockRepo()..role = role;
+      final repo = MockRepo(samples: samples)..role = role;
       final session = SessionBloc(store, epicor);
       final router = buildRouter(session, repo);
       await tester.pumpWidget(MultiRepositoryProvider(
@@ -94,6 +94,7 @@ void main() {
       ));
       final bad = <String>[];
       for (final r in routes) {
+        if (!samples && r.startsWith('/task/')) continue; // sample task ids don't exist without samples
         router.go(r);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));

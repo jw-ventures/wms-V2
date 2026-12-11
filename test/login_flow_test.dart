@@ -28,7 +28,7 @@ void main() {
     when(() => e.roleGroups()).thenAnswer((_) async => const {});
     when(() => e.get(any())).thenAnswer((_) async => {'JWL_WMS_Version_c': ''}); // no version gate
     final session = SessionBloc(store, e);
-    final repo = MockRepo();
+    final repo = MockRepo(samples: true);
     final router = buildRouter(session, repo);
     await tester.pumpWidget(MultiRepositoryProvider(
       providers: [RepositoryProvider<SessionStore>.value(value: store), RepositoryProvider<EpicorClient>.value(value: e)],
