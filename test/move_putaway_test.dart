@@ -113,10 +113,16 @@ void main() {
     const pallet = BondedPallet('P-7', 'X', 'd', 'BND', 'BND-1', 20, 'V');
 
     test('ex-bond: check BOE, transfer, stamp the part transaction', () async {
+      gets['VS_CheckWhsQtyAvail'] = {'value': []}; // pallet not in the target bin yet
       await MoveRepo(e, store).post(MoveRepo.exBondJob(boe, pallet, 'FG-1'));
-      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'CommitTransfer', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
+      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'VS_CheckWhsQtyAvail', 'CommitTransfer', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
       final patch = verify(() => e.patch(any(), captureAny())).captured.single as Map;
       expect((patch['PartTran_VS_ExBondBOE_c'], patch['PartTran_TranNum']), ('DOC-1', 9));
+    });
+
+    test('ex-bond retry: pallet already in the target bin is not moved again, only stamped (#2)', () async {
+      await MoveRepo(e, store).post(MoveRepo.exBondJob(boe, pallet, 'FG-1'));
+      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'VS_CheckWhsQtyAvail', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
     });
 
     test('ex-bond: a document from another BOE is refused before moving', () async {

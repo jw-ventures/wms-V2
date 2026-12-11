@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -161,19 +162,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             sw('Task alerts', 'New and urgent tasks', _alerts, (v) => setState(() => _alerts = v)),
           ]),
         ),
-        const SizedBox(height: 16),
-        // Testing aid until roles come from Epicor security groups.
-        Text('ROLE (TEST ONLY)', style: T.eyebrow),
-        const SizedBox(height: 8),
-        ChipChoice(
-          options: [for (final r in Role.values) r.name],
-          selected: repo.role.name,
-          onSelected: (v) {
-            final r = Role.values.byName(v);
-            repo.setRole(r);
-            store.savePrefs(u, p.copyWith(role: v));
-          },
-        ),
+        // Role comes only from Epicor security groups at login (issue #4).
+        // Debug builds keep a switch so screens can be checked without Epicor.
+        if (kDebugMode) ...[
+          const SizedBox(height: 16),
+          Text('ROLE (DEBUG BUILD ONLY)', style: T.eyebrow),
+          const SizedBox(height: 8),
+          ChipChoice(options: [for (final r in Role.values) r.name], selected: repo.role.name, onSelected: (v) => repo.setRole(Role.values.byName(v))),
+        ],
       ],
     );
   }

@@ -76,7 +76,7 @@ void main() {
         if (p.contains('PickingDetails')) return {'value': [_qRow, {..._qRow, 'MtlQueue_OrderNum': 999}]};
         return {'value': [{'WhseBin_WarehouseCode': 'WT'}]};
       });
-      when(() => e.post(any(), any())).thenAnswer((_) async => {});
+      when(() => e.post(any(), any())).thenAnswer((i) async => (i.positionalArguments[0] as String).endsWith('VerifyMtlQueueExists') ? {'returnObj': true} : {});
       final tasks = MockRepo();
       final b = GroupPickBloc(tasks, repo);
       b.add(const GroupPicksLoaded());

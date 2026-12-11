@@ -1,13 +1,20 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/epicor/epicor_crypto.dart';
 import 'package:jwl_wms/core/session_store.dart';
+import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
+import 'package:pointycastle/digests/sha256.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Storage extends Mock implements FlutterSecureStorage {}
+
+class _Epicor extends Mock implements EpicorClient {}
+
+List<int> sha256(String v) => SHA256Digest().process(Uint8List.fromList(utf8.encode(v)));
 
 void main() {
   test('setup QR: accepts https JSON with company and plant, rejects the rest', () {
@@ -28,6 +35,40 @@ void main() {
     expect(store.shift!.pinHash, isNot(contains('1234')));
     expect(store.checkPin('1234'), isTrue);
     expect(store.checkPin('4321'), isFalse);
+  });
+
+  test('5 wrong PINs end the shift and wipe the saved password (#1)', () async {
+    final s = _Storage();
+    when(() => s.write(key: any(named: 'key'), value: any(named: 'value'))).thenAnswer((_) async {});
+    when(() => s.delete(key: any(named: 'key'))).thenAnswer((_) async {});
+    final store = SessionStore(s)..enrolment = const Enrolment(server: 'https://x.test/e', company: 'JWL', plant: 'P1');
+    await store.startShift(Shift(user: 'JWL166', name: 'Ravi', started: DateTime.now()));
+    await store.setPin('1234');
+    store.locked = true;
+    final epicor = _Epicor();
+    when(epicor.signOut).thenReturn(null);
+    final bloc = SessionBloc(store, epicor);
+    for (var i = 1; i < SessionStore.maxPinTries; i++) {
+      bloc.add(const UnlockRequested('0000'));
+      await bloc.stream.firstWhere((st) => st.wrongPins == i);
+    }
+    expect(store.shift, isNotNull); // still in shift after 4 misses
+    bloc.add(const UnlockRequested('0000'));
+    await bloc.stream.firstWhere((st) => !st.inShift);
+    expect(store.shift, isNull);
+    verify(() => s.delete(key: 'shift_pw')).called(1);
+    await bloc.close();
+  });
+
+  test('a PIN set by the old SHA-256 hash still unlocks; new PINs use PBKDF2 (#1)', () async {
+    final s = _Storage();
+    when(() => s.write(key: any(named: 'key'), value: any(named: 'value'))).thenAnswer((_) async {});
+    final store = SessionStore(s);
+    await store.startShift(Shift(user: 'U', name: 'U', started: DateTime(2026), pinSalt: 'salt', pinHash: base64.encode(sha256('salt:1234'))));
+    expect(store.checkPin('1234'), isTrue);
+    await store.setPin('5678');
+    expect(store.shift!.pinHash, startsWith('pbkdf2-sha256'));
+    expect(store.checkPin('5678'), isTrue);
   });
 
   test('role from Epicor security groups via the team-edited map: highest wins, none = worker', () {

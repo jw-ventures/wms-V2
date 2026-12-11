@@ -144,12 +144,12 @@ class EpicorClient {
   Future<void> _reSignIn() async {
     final shift = _store.shift, e = _store.enrolment;
     final pw = shift == null || e == null ? null : await _store.password();
-    if (pw == null) return _gone();
+    if (pw == null) _gone();
     try {
       await signIn(e!.server, shift!.user, pw);
     } on EpicorError catch (x) {
       if (x.offline) rethrow; // no network: the queue keeps the job pending
-      return _gone();
+      _gone();
     }
   }
 
