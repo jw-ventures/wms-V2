@@ -282,6 +282,14 @@ class ReceivingRepo {
       whse = _rows(await _epicor.get('$_baq/VSApp_GetWarehouseCodeForGRN($_co)?${_q({'pr_BinNum': bin, 'pr_Plant': p['plant']})}')).map((r) => _s(r['WhseBin_WarehouseCode'])).where((s) => s.isNotEmpty).firstOrNull;
       if (whse == null) throw EpicorError('Bin $bin has no warehouse in Epicor. Check the bin.');
     }
+    // A pallet ID is unique, so if this PCID is already on the receipt for this
+    // PO line, an earlier try was saved and its answer lost (issue #2).
+    final pcid = _s(p['pcid']);
+    if (pcid.isNotEmpty) {
+      final already = ((await _getById(p))['RcvDtl'] as List? ?? const []).cast<Map>().any((r) =>
+          _s(r['PCID']) == pcid && '${r['PONum']}' == '${l['poNum']}' && '${r['POLine']}' == '${l['poLine']}' && '${r['PORelNum']}' == '${l['poRel']}');
+      if (already) return;
+    }
     final got = _rows(await _epicor.get('$_baq/VSApp_ReceivedQtyonPOLines($_co)?${_q({'pr_Company': _co, 'pr_Plant': p['plant'], 'pr_POLine': l['poLine'], 'pr_PONum': l['poNum'], 'pr_PORelNum': l['poRel']})}'));
     final qty = '${p['qty']}';
     final row = await _epicor.post('$_rcv/RcvDtls', {

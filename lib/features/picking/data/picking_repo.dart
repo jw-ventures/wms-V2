@@ -187,6 +187,10 @@ class PickingRepo {
     final r = (p['row'] as Map).cast<String, dynamic>();
     final toBin = '${p['toBin'] ?? ''}';
     if (toBin.isEmpty || toBin == 'null') throw EpicorError('No tote was scanned for SO-${r['MtlQueue_OrderNum']}.');
+    // The queue row is consumed by a successful post, so a retry after a lost
+    // answer finds it gone and stops here instead of moving the stock twice (issue #2).
+    final exists = await _epicor.post('/api/v1/Erp.BO.MaterialQueueSvc/VerifyMtlQueueExists', {'sysRowID': r['MtlQueue_SysRowID']});
+    if (exists['returnObj'] != true) throw const EpicorError('This line is no longer in the Epicor queue. It may already be picked. Refresh the list.');
     final toWhse = await warehouseOf(_epicor, _store, toBin);
     // v1 only allowed the full suggested qty; v2 posts what was picked.
     await _epicor.post('/api/v1/Erp.BO.IssueReturnSvc/PerformMaterialMovement', {
