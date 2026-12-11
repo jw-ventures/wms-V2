@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
+import 'package:jwl_wms/widgets/task_widgets.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
@@ -65,6 +66,25 @@ void main() {
     final n = await send(const QtyConfirmed());
     expect((t.lines[0].problem, n.line), ('Short 2', 1));
     await b.close();
+  });
+
+  testWidgets('decimal qty: typed 12.5 KG is kept, above max is capped (#13)', (tester) async {
+    num got = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: DecimalQtyStepper(value: 3, max: 12.5, uom: 'KG', onChanged: (v) => got = v))));
+    Future<void> type(String t) async {
+      await tester.tap(find.text('3'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), t);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await type('12.5');
+    expect(got, 12.5);
+    await type('40');
+    expect(got, 12.5);
+    expect(DecimalQtyStepper.show(2), '2');
+    expect(DecimalQtyStepper.show(2.25), '2.25');
   });
 
   // Every screen builds at phone size without throwing or overflowing.

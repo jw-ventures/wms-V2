@@ -64,7 +64,7 @@ class PackBloc extends Bloc<PackEvent, PackState> {
     final lines = state.pack?.lines ?? const [];
     final i = lines.indexWhere((l) => '${l['Calculated_ProductQR'] ?? ''}'.toUpperCase() == c || '${l['PickedOrders_PartNum'] ?? ''}'.toUpperCase() == c);
     if (i < 0) return emit(state.copyWith(error: '$c is not on this pack.'));
-    emit(state.copyWith(selected: i, error: null, ship: {...state.ship, i: state.ship[i] ?? PackRepo.n(lines[i]['PickedOrders_Quantity']).round()}));
+    emit(state.copyWith(selected: i, error: null, ship: {...state.ship, i: state.ship[i] ?? PackRepo.n(lines[i]['PickedOrders_Quantity'])}));
   }
 
   /// Runs [work] with busy on; a returned word becomes [PackState.done], a
