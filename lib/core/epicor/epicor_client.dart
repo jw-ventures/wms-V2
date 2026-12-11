@@ -121,15 +121,51 @@ class EpicorClient {
     _expires = DateTime.now().add(Duration(seconds: ((j['ExpiresIn'] as num?) ?? 3600).toInt()));
   }
 
+  /// Called when the session is gone and could not be restored silently, so
+  /// the app can lock and ask for the PIN (unlocking signs in again).
+  void Function()? onSignedOut;
+
   Future<Response> _authed(Future<Response> Function(Map<String, String>) call, String company, String plant) async {
-    if (_token == null) throw const EpicorError('Your sign-in has ended. Log in again.', signedOut: true);
-    if (_expires.difference(DateTime.now()) < const Duration(minutes: 5)) await (_renewing ??= _renew().whenComplete(() => _renewing = null));
+    if (_token == null || DateTime.now().isAfter(_expires)) {
+      await (_renewing ??= _reSignIn().whenComplete(() => _renewing = null));
+    } else if (_expires.difference(DateTime.now()) < const Duration(minutes: 5)) {
+      await (_renewing ??= _renewOrReSignIn().whenComplete(() => _renewing = null));
+    }
     final e = _store.enrolment!;
     return _send(() => call({
           'Authorization': 'Bearer $_token',
           'Accept': 'application/json',
           'callsettings': jsonEncode({'Company': company.isEmpty ? e.company : company, 'Plant': plant.isEmpty ? e.plant : plant}),
         }));
+  }
+
+  /// The token expired (e.g. the app sat idle for over an hour): sign in
+  /// again with the shift password, as the PIN unlock does (issue #3).
+  Future<void> _reSignIn() async {
+    final shift = _store.shift, e = _store.enrolment;
+    final pw = shift == null || e == null ? null : await _store.password();
+    if (pw == null) _gone();
+    try {
+      await signIn(e!.server, shift!.user, pw);
+    } on EpicorError catch (x) {
+      if (x.offline) rethrow; // no network: the queue keeps the job pending
+      _gone();
+    }
+  }
+
+  Future<void> _renewOrReSignIn() async {
+    try {
+      await _renew();
+    } on EpicorError catch (e) {
+      if (!e.signedOut) rethrow;
+      await _reSignIn();
+    }
+  }
+
+  Never _gone() {
+    signOut();
+    onSignedOut?.call();
+    throw const EpicorError('Your sign-in has ended. Log in again.', signedOut: true);
   }
 
   Future<void> _renew() async {

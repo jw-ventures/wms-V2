@@ -29,7 +29,12 @@ class TaskLine {
   final String part, desc, bin, lot, uom;
   final int asked;
   int done = 0;
+  /// Qty confirmed (even 0, a full short), so the run moves on (issue #12).
+  bool confirmed = false;
   bool skipped = false;
+
+  /// Still to do in a task run.
+  bool get open => !confirmed && !skipped && done == 0;
   String? problem;
   // Epicor material-queue keys (null for sample data)
   String? rowId;
@@ -81,7 +86,14 @@ class Approval {
   final int qty;
 }
 
+/// Holds the signed-in role and the task list the screens show. Real picks
+/// come from Epicor through [replacePicks]. The sample tasks and vehicles are
+/// only loaded with [samples] (tests and design checks), never in the app (issue #9).
 class MockRepo extends ChangeNotifier {
+  MockRepo({this.samples = false}) {
+    if (samples) tasks.addAll(_sampleTasks());
+  }
+  final bool samples;
   Role role = Role.worker;
   bool online = true;
 
@@ -101,7 +113,9 @@ class MockRepo extends ChangeNotifier {
     notifyListeners();
   }
 
-  final tasks = <Task>[
+  final tasks = <Task>[];
+
+  static List<Task> _sampleTasks() => [
     Task('DO-1042', TaskType.pick, 'C3', '11:30', urgent: true, customer: 'Acme Motors', lines: [
       TaskLine(1, 'JW-PT-88201', 'Hex bolt M8×30, zinc', 'C3-B-30-A', 12, lot: 'L-2601'),
       TaskLine(2, 'JW-PT-88207', 'Washer M8, steel', 'C3-B-31-A', 6, lot: 'L-2603'),
@@ -129,7 +143,7 @@ class MockRepo extends ChangeNotifier {
     ]),
     Task('ASN-5530', TaskType.receive, 'DK1', '15:00', customer: 'Acme Motors', lines: [TaskLine(1, 'JW-PT-90031', 'Filter cartridge', 'DK1', 100)]),
     Task('DO-1039', TaskType.pick, 'C1', '10:00', mine: false, customer: 'Acme Motors', lines: [TaskLine(1, 'JW-PT-88252', 'Spring clip', 'C1-A-01-A', 8)])..posted = true,
-  ];
+      ];
 
   List<Task> get open => tasks.where((t) => !t.posted && !t.queued && t.mine).toList();
   List<Task> get done => tasks.where((t) => t.posted || t.queued).toList();
@@ -177,7 +191,10 @@ class MockRepo extends ChangeNotifier {
     Device('JWL-3E88', 'Samsung Tab A9', 'Priya S.', 'Office', 90, 4, 'now'),
   ];
 
-  static const vehicles = [
+  /// Gate vehicle list: needs a BAQ over UD16 before it can be real, so the
+  /// app shows none rather than sample trucks.
+  List<Vehicle> get vehicles => samples ? _vehicles : const [];
+  static const _vehicles = [
     Vehicle('[Vehicle no. 1]', 'Coming in', 'Nova Pumps · ASN-5521', '12:10', 'At gate'),
     Vehicle('[Vehicle no. 2]', 'Collecting', 'Acme Motors · DO-1042', '12:40', 'Expected'),
     Vehicle('[Vehicle no. 3]', 'Coming in', 'Acme Motors · ASN-5530', '14:30', 'Expected'),

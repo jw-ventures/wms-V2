@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/mock.dart';
 import '../../../core/theme.dart';
@@ -17,7 +18,9 @@ class TeamScreen extends StatelessWidget {
   const TeamScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Team', back: false);
+
+  Widget _build(BuildContext context) {
     final sup = MockRepo.team.firstWhere((p) => p.supervisor);
     return AppPage(
       top: Padding(
@@ -329,7 +332,9 @@ class NotificationsScreen extends StatelessWidget {
       };
 
   @override
-  Widget build(BuildContext context) => AppPage(
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Notifications');
+
+  Widget _build(BuildContext context) => AppPage(
         top: ListHeader('Notifications', trailing: TextButton(onPressed: () {}, child: const Text('Mark all read', style: TextStyle(color: C.ink, decoration: TextDecoration.underline)))),
         children: [
           Container(

@@ -63,11 +63,23 @@ void main() {
 
   test('line post: warehouse from bin, received qty, create, then convert supplier qty and patch', () async {
     await repo.post(ReceivingRepo.lineJob(asn, line, input));
-    expect(calls, ['GET VSApp_GetWarehouseCodeForGRN(JWL)', 'GET VSApp_ReceivedQtyonPOLines(JWL)', 'POST RcvDtls', 'POST GetDtlVenQtyInfo', 'PATCH RcvDtls(JWL,7,\'\',PS1,3)']);
+    expect(calls, ['GET VSApp_GetWarehouseCodeForGRN(JWL)', 'GET GetByID', 'GET VSApp_ReceivedQtyonPOLines(JWL)', 'POST RcvDtls', 'POST GetDtlVenQtyInfo', 'PATCH RcvDtls(JWL,7,\'\',PS1,3)']);
     final body = verify(() => e.post(any(that: endsWith('/RcvDtls')), captureAny())).captured.single as Map;
     expect((body['WareHouseCode'], body['BinNum'], body['PCID'], body['LotNum'], body['ReceivedComplete'], body['VS_TranFrm_c']), ('W1', 'B1', 'PC1', 'L1', true, 'WMSAPP'));
     final patch = verify(() => e.patch(any(), captureAny())).captured.single as Map;
     expect((patch['OurQty'], patch['VendorQty']), ('80', '4'));
+  });
+
+  test('line retry: a pallet already on the receipt for this PO line is not received twice (#2)', () async {
+    when(() => e.get(any(that: contains('GetByID')))).thenAnswer((_) async => {
+          'returnObj': {
+            'RcvDtl': [
+              {'PCID': 'PC1', 'PONum': 55, 'POLine': 1, 'PORelNum': 1},
+            ],
+          },
+        });
+    await repo.post(ReceivingRepo.lineJob(asn, line, input));
+    expect(calls.where((c) => c.startsWith('POST')), isEmpty);
   });
 
   test('chosen warehouse that does not hold the bin is refused before anything posts', () async {
@@ -100,7 +112,7 @@ void main() {
 
   test('bloc: a received line goes through the queue and updates the ASN', () async {
     final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'grn': repo.post});
-    final b = ReceivingBloc(MockRepo(), repo: repo, queue: q);
+    final b = ReceivingBloc(MockRepo(samples: true), repo: repo, queue: q);
     b.state.asns
       ..clear()
       ..add(asn..lines.add(line));
@@ -113,7 +125,7 @@ void main() {
   });
 
   test('bloc: missing pallet is refused without touching Epicor', () async {
-    final b = ReceivingBloc(MockRepo());
+    final b = ReceivingBloc(MockRepo(samples: true));
     final id = b.state.asns.first.id;
     b.add(LineReceived(id, 1, const ReceiveInput(qty: 1, bin: 'B', pcid: '')));
     final s = await b.stream.firstWhere((s) => s.result != null);

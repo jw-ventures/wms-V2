@@ -1,3 +1,4 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -14,7 +15,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<AppPaused>((e, emit) => _pausedAt = DateTime.now());
     on<AppResumed>(_resumed);
     on<LockRequested>((e, emit) => _lock(emit));
-    on<UnlockRequested>(_unlock);
+    on<UnlockRequested>(_unlock, transformer: sequential());
     on<PinSet>(_pinSet);
     on<ShiftEnded>(_ended);
   }
@@ -33,6 +34,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         locked: s.locked,
         onboarded: s.shift != null && s.prefs(s.shift!.user).onboarded,
         shiftOver: s.shift?.over ?? false,
+        wrongPins: s.shift?.pinMisses ?? 0,
       );
 
   void _lock(Emitter<SessionState> emit) {
@@ -50,7 +52,14 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   /// Unlocks; renews the Epicor session with the shift password if the token
   /// died while the device was locked.
   Future<void> _unlock(UnlockRequested e, Emitter<SessionState> emit) async {
-    if (!store.checkPin(e.pin)) return emit(state.copyWith(wrongPins: state.wrongPins + 1));
+    if (!store.checkPin(e.pin)) {
+      final misses = await store.missPin();
+      // Too many wrong PINs: end the shift and wipe the saved password, so the
+      // device needs a full Epicor login again (issue #1).
+      if (misses >= SessionStore.maxPinTries) return _ended(const ShiftEnded(), emit);
+      return emit(state.copyWith(wrongPins: misses));
+    }
+    await store.clearPinMisses();
     store.locked = false;
     if (!epicor.signedIn) {
       final pw = await store.password();

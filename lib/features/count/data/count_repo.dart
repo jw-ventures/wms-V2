@@ -161,10 +161,7 @@ class CountRepo {
       'continueProcessingOnError': true,
       'rollbackParentOnChildError': true,
     });
-    if (r is Map && r['parameters']?['errorsOccurred'] == true) {
-      final err = (r['returnObj']?['BOUpdError'] as List?)?.firstOrNull;
-      throw EpicorError('${err?['ErrorText'] ?? 'Epicor did not save this count.'}', detail: '$table UpdateExt');
-    }
+    checkUpdateExt(r, what: 'this count', detail: '$table UpdateExt');
   }
 
   // ---------- helpers ----------

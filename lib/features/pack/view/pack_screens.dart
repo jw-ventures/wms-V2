@@ -136,7 +136,7 @@ class _PackDetailsScreenState extends State<PackDetailsScreen> {
           final packed = s.pack?.packed ?? const [];
           double kg(Map l, num q) => PackRepo.n(l['Part_NetWeight']) * q;
           final pick = lines.fold(0.0, (t, l) => t + PackRepo.n(l['PickedOrders_Quantity']));
-          final ship = s.ship.values.fold(0, (t, q) => t + q);
+          final ship = s.ship.values.fold<num>(0, (t, q) => t + q);
           final weight = [for (final (i, l) in lines.indexed) kg(l, s.ship[i] ?? 0)].fold(0.0, (t, k) => t + k);
           final sel = s.selected != null && s.selected! < lines.length ? s.selected : null;
           return ScanListener(
@@ -154,7 +154,7 @@ class _PackDetailsScreenState extends State<PackDetailsScreen> {
                 if (s.loading) const LinearProgressIndicator(),
                 if (s.error != null) ...[ErrorLine(s.error), const SizedBox(height: 8)],
                 Board(
-                  top: StatsRow([('$ship/${_qty(pick)}', 'EA to ship'), ('${lines.length}', 'lines'), (weight.toStringAsFixed(1), 'kg net')]),
+                  top: StatsRow([('${DecimalQtyStepper.show(ship)}/${_qty(pick)}', 'EA to ship'), ('${lines.length}', 'lines'), (weight.toStringAsFixed(1), 'kg net')]),
                   columns: const ['Part · bin', 'EA', 'KG'],
                   flex: const [3, 1, 1],
                   rows: [
@@ -162,7 +162,7 @@ class _PackDetailsScreenState extends State<PackDetailsScreen> {
                       BoardLine(
                         title: '${l['PickedOrders_PartNum']}',
                         sub: '${l['PickedOrders_BinNum'] ?? ''} · ${l['PickedOrders_LotNum'] ?? ''}',
-                        cells: ['${s.ship[i] ?? 0}/${_qty(PackRepo.n(l['PickedOrders_Quantity']))}', (s.ship[i] ?? 0) > 0 ? kg(l, s.ship[i]!).toStringAsFixed(1) : '–'],
+                        cells: ['${DecimalQtyStepper.show(s.ship[i] ?? 0)}/${_qty(PackRepo.n(l['PickedOrders_Quantity']))}', (s.ship[i] ?? 0) > 0 ? kg(l, s.ship[i]!).toStringAsFixed(1) : '–'],
                         now: i == sel,
                         onTap: () => b.add(PackLineSelected(i)),
                       ),
@@ -173,7 +173,7 @@ class _PackDetailsScreenState extends State<PackDetailsScreen> {
                   const SizedBox(height: 12),
                   Text('SHIP NOW · ${lines[sel]['OrderDtl_LineDesc'] ?? lines[sel]['PickedOrders_PartNum']}'.toUpperCase(), style: T.eyebrow),
                   const SizedBox(height: 8),
-                  QtyStepper(value: s.ship[sel] ?? 0, max: PackRepo.n(lines[sel]['PickedOrders_Quantity']).floor(), uom: '${lines[sel]['PickedOrders_UOM'] ?? 'EA'}', onChanged: (v) => b.add(PackQtyChanged(v))),
+                  DecimalQtyStepper(value: s.ship[sel] ?? 0, max: PackRepo.n(lines[sel]['PickedOrders_Quantity']), uom: '${lines[sel]['PickedOrders_UOM'] ?? 'EA'}', onChanged: (v) => b.add(PackQtyChanged(v))),
                   const SizedBox(height: 8),
                   SecondaryButton('Put the rest back', onPressed: s.busy
                       ? null

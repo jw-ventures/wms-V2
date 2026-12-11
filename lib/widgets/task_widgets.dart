@@ -154,6 +154,93 @@ class QtyStepper extends StatelessWidget {
   }
 }
 
+/// [QtyStepper] for stock that comes in fractions (KG, L, M): − and + move by
+/// 1 and stop at 0 and [max]; tapping the number lets the worker type an exact
+/// qty such as 12.5, so a bin can be emptied in full (issue #13).
+class DecimalQtyStepper extends StatelessWidget {
+  const DecimalQtyStepper({super.key, required this.value, required this.onChanged, this.uom = 'EA', this.max});
+  final num value;
+  final num? max;
+  final String uom;
+  final ValueChanged<num> onChanged;
+
+  static String show(num v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
+
+  num _clamp(num v) => v < 0 ? 0 : (max != null && v > max! ? max! : v);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.muted, width: 1.5)),
+        child: Row(children: [
+          IconSquare(Icons.remove, tooltip: 'Less', onPressed: value > 0 ? () => _set(_clamp(value - 1)) : null),
+          Expanded(
+            child: Semantics(
+              label: '${show(value)} $uom',
+              button: true,
+              hint: 'Tap to type the quantity',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _type(context),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                  Text(show(value), style: T.value.copyWith(fontSize: 32)),
+                  const SizedBox(width: 4),
+                  Text(uom, style: T.eyebrow),
+                ]),
+              ),
+            ),
+          ),
+          IconSquare(Icons.add, tooltip: 'More', onPressed: max == null || value < max! ? () => _set(_clamp(value + 1)) : null),
+        ]),
+      );
+
+  Future<void> _type(BuildContext context) async {
+    final v = await showDialog<num>(context: context, builder: (_) => _QtyDialog(value: show(value), uom: uom, max: max == null ? null : show(max!)));
+    if (v != null) _set(_clamp(v));
+  }
+
+  void _set(num v) {
+    HapticFeedback.selectionClick();
+    onChanged(v);
+  }
+}
+
+/// Typed qty for [DecimalQtyStepper]; owns its controller so it is disposed
+/// only after the dialog has closed.
+class _QtyDialog extends StatefulWidget {
+  const _QtyDialog({required this.value, required this.uom, this.max});
+  final String value, uom;
+  final String? max;
+  @override
+  State<_QtyDialog> createState() => _QtyDialogState();
+}
+
+class _QtyDialogState extends State<_QtyDialog> {
+  late final _c = TextEditingController(text: widget.value);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Quantity (${widget.uom})'),
+        content: TextField(
+          controller: _c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}'))],
+          decoration: InputDecoration(helperText: widget.max == null ? null : 'Up to ${widget.max}'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, num.tryParse(_c.text)), child: const Text('OK')),
+        ],
+      );
+}
+
 /// Light rounded white card (instruction screens stay calm on paper).
 class PaperCard extends StatelessWidget {
   const PaperCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
@@ -256,4 +343,17 @@ class ChipChoice extends StatelessWidget {
             ),
         ]),
       ]);
+}
+
+/// Stands in for a screen whose data needs the coming chat/notification
+/// backend, so the app shows no sample people, alerts or numbers (issue #9).
+class EmptyFeature extends StatelessWidget {
+  const EmptyFeature(this.title, {super.key, this.back = true, this.body = 'This needs the team and notifications service, which is not connected yet.'});
+  final String title, body;
+  final bool back;
+  @override
+  Widget build(BuildContext context) => AppPage(
+        top: ListHeader(title, back: back),
+        children: [const SizedBox(height: 24), TitleBlock(title: 'Nothing here yet', body: body)],
+      );
 }

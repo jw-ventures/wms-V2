@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
@@ -30,6 +31,45 @@ void main() {
     final left = await q.jobsFor('T');
     expect((left.single.status, left.single.error), ('failed', 'Bin is locked'));
     await q.db.close();
+  });
+
+  test('queue: a signed-out job stays pending and stops the flush, it is not marked failed (#3)', () async {
+    var signedOut = true;
+    final sent = <int>[];
+    final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {
+      'x': (p) async {
+        if (signedOut) throw const EpicorError('ended', signedOut: true);
+        sent.add(p['n'] as int);
+      },
+    });
+    await q.add('x', 'T · 1', {'n': 1});
+    await q.add('x', 'T · 2', {'n': 2});
+    expect((await q.jobsFor('T')).map((j) => j.status), ['pending', 'pending']);
+    signedOut = false;
+    expect(await q.flush(), 0);
+    expect(sent, [1, 2]);
+    await q.db.close();
+  });
+
+  test('queue: a job only posts under the user who made it (#8)', () async {
+    var who = 'A';
+    final sent = <String>[];
+    final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'x': (p) async => sent.add('${p['n']}:$who')}, user: () => who);
+    await q.db.into(q.db.jobs).insert(JobsCompanion.insert(kind: 'x', label: 'T · 1', payload: '{"n":1,"_user":"B"}'));
+    await q.add('x', 'T · 2', {'n': 2});
+    expect(sent, ['2:A']); // B's job waits
+    who = 'B';
+    await q.flush();
+    expect(sent, ['2:A', '1:B']);
+    await q.db.close();
+  });
+
+  test('a write that timed out waiting for the answer is not treated as offline (#2)', () {
+    DioException timeout(String method) => DioException(requestOptions: RequestOptions(path: '/x', method: method), type: DioExceptionType.receiveTimeout);
+    final post = EpicorError.from(timeout('POST'));
+    expect((post.offline, post.unsure), (false, true));
+    final get = EpicorError.from(timeout('GET'));
+    expect((get.offline, get.unsure), (true, false));
   });
 
   group('picking post (IssueReturn sequence)', () {

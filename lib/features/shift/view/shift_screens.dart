@@ -22,7 +22,13 @@ class EndShiftScreen extends StatelessWidget {
     final s = context.read<SessionStore>().shift!;
     final repo = context.watch<MockRepo>();
     final over = context.select((SessionBloc b) => b.state.shiftOver);
-    final pending = repo.pending;
+    // The real offline queue, not the sample tasks (issue #8).
+    final q = repo.queue;
+    if (q == null) return _body(context, s, repo, over, repo.pending);
+    return StreamBuilder<int>(stream: q.watchCount(), builder: (context, snap) => _body(context, s, repo, over, snap.data ?? 0));
+  }
+
+  Widget _body(BuildContext context, Shift s, MockRepo repo, bool over, int pending) {
     return AppPage(
       top: over ? null : const TopBar(),
       actions: [
@@ -40,7 +46,9 @@ class EndShiftScreen extends StatelessWidget {
         ]),
         if (pending > 0) ...[
           const SizedBox(height: 12),
-          WarnBox(title: '$pending item${pending == 1 ? '' : 's'} waiting to sync', body: 'Stay on Wi-Fi for a moment. Nothing is lost.'),
+          WarnBox(
+              title: '$pending item${pending == 1 ? '' : 's'} not in Epicor yet',
+              body: 'Stay on Wi-Fi until this reaches 0. If you end the shift now, they stay on this device and are only sent the next time you log in here.'),
         ],
       ],
     );

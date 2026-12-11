@@ -20,7 +20,9 @@ class HubScreen extends StatelessWidget {
   const HubScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Shift Hub', back: false);
+
+  Widget _build(BuildContext context) {
     final e = context.read<SessionStore>().enrolment!;
     final needs = [
       ('${MockRepo.approvals.length}', 'Approvals waiting', 'Short pick DO-1042 · damaged ASN-5521', '/hub/approvals', true),
@@ -90,7 +92,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
   String _sel = 'C3';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Live map');
+
+  Widget _build(BuildContext context) {
     final people = MockRepo.team.where((p) => p.zone.contains(_sel) || (_sel == 'C3' && !p.supervisor && p.zone.startsWith('C'))).toList();
     return AppPage(
       top: Padding(
@@ -176,7 +180,9 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Approvals');
+
+  Widget _build(BuildContext context) {
     final a = MockRepo.approvals[_i];
     final nextA = _i + 1 < MockRepo.approvals.length ? MockRepo.approvals[_i + 1] : null;
     return AppPage(
@@ -226,7 +232,9 @@ class _AssignScreenState extends State<AssignScreen> {
   static const _people = [('Meena J.', 'Free · in C1 now', 'C1', 'Free'), ('Ravi K.', 'Finishing PA-2240', 'C1', '1 task'), ('Arjun P.', 'Free · 1 zone away', 'C3', 'Free'), ('Imran A.', 'Picking DO-1042', 'C3', '2 tasks')];
 
   @override
-  Widget build(BuildContext context) => AppPage(
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Assign task');
+
+  Widget _build(BuildContext context) => AppPage(
         top: Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Row(children: [
@@ -267,7 +275,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
   String _f = 'Needs a look · 3';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('Devices');
+
+  Widget _build(BuildContext context) {
     final list = MockRepo.devices.where((d) => switch (_f) { 'Needs a look · 3' => d.flag != null, 'Spare · 1' => d.user == '—', _ => true }).toList();
     final first = list.firstOrNull;
     return AppPage(
@@ -303,7 +313,9 @@ class _KpiScreenState extends State<KpiScreen> {
   static const _bars = [('06', 140), ('07', 210), ('08', 260), ('09', 240), ('10', 280), ('11', 154)];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.watch<MockRepo>().samples ? _build(context) : const EmptyFeature('KPIs', back: false);
+
+  Widget _build(BuildContext context) {
     final e = context.read<SessionStore>().enrolment!;
     return AppPage(
       top: Padding(

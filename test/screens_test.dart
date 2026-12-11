@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/app.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/mock.dart';
+import 'package:jwl_wms/features/hub/view/hub_screens.dart';
+import 'package:jwl_wms/features/comms/view/comms_screens.dart';
+import 'package:jwl_wms/widgets/task_widgets.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/count/bloc/count_bloc.dart';
 import 'package:jwl_wms/features/home/bloc/home_bloc.dart';
@@ -48,6 +51,52 @@ void main() {
     await b.close();
   });
 
+  test('task run: confirming 0 records a full short and moves on (#12); over-pick is capped (#5)', () async {
+    final t = Task('T-2', TaskType.pick, 'C3', '11:00', lines: [TaskLine(1, 'P1', 'd', 'B1', 2), TaskLine(2, 'P2', 'd', 'B2', 3)]);
+    final b = TaskRunBloc(t);
+    Future<RunState> send(TaskRunEvent e) async {
+      b.add(e);
+      await Future<void>.delayed(Duration.zero);
+      return b.state;
+    }
+
+    await send(const ItemScanned('B1'));
+    await send(const ItemScanned('P1'));
+    expect((await send(const ItemScanned('P1'))).qty, 2); // extra scans stop at the asked qty
+    expect((await send(const QtyChanged(9))).qty, 2);
+    await send(const QtyChanged(0));
+    final n = await send(const QtyConfirmed());
+    expect((t.lines[0].problem, n.line), ('Short 2', 1));
+    await b.close();
+  });
+
+  testWidgets('decimal qty: typed 12.5 KG is kept, above max is capped (#13)', (tester) async {
+    num got = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: DecimalQtyStepper(value: 3, max: 12.5, uom: 'KG', onChanged: (v) => got = v))));
+    Future<void> type(String t) async {
+      await tester.tap(find.text('3'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), t);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await type('12.5');
+    expect(got, 12.5);
+    await type('40');
+    expect(got, 12.5);
+    expect(DecimalQtyStepper.show(2), '2');
+    expect(DecimalQtyStepper.show(2.25), '2.25');
+  });
+
+  testWidgets('without sample data, team, alerts, hub and KPI screens show an empty state (#9)', (tester) async {
+    for (final w in const <Widget>[TeamScreen(), NotificationsScreen(), HubScreen(), LiveMapScreen(), ApprovalsScreen(), AssignScreen(), DevicesScreen(), KpiScreen()]) {
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: MockRepo(), child: MaterialApp(theme: buildTheme(), home: w)));
+      expect(find.text('Nothing here yet'), findsOneWidget, reason: '${w.runtimeType}');
+      expect(find.textContaining('Priya'), findsNothing);
+    }
+  });
+
   // Every screen builds at phone size without throwing or overflowing.
   const routes = [
     '/home', '/tasks', '/team', '/me', '/scan', '/scan/result?code=P-00412', '/scan/result?code=JW-PT-1', '/scan/result?code=XYZ', '/new-work',
@@ -60,8 +109,8 @@ void main() {
     '/me/sync', '/me/settings', '/me/plant', '/me/device', '/me/notice', '/end-shift', '/set-pin',
   ];
 
-  for (final role in Role.values) {
-    testWidgets('all screens build · ${role.name}', (tester) async {
+  for (final (samples, role) in [for (final x in [true, false]) for (final r in Role.values) (x, r)]) {
+    testWidgets('all screens build · ${role.name}${samples ? '' : ' · no sample data (#9)'}', (tester) async {
       tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -69,10 +118,10 @@ void main() {
       when(() => s.write(key: any(named: 'key'), value: any(named: 'value'))).thenAnswer((_) async {});
       final store = SessionStore(s)
         ..enrolment = const Enrolment(server: 'https://x.test/e', company: 'JWL', plant: 'Padegh', plantName: 'Padeghar')
-        ..shift = Shift(user: 'JWL166', name: 'Ravi K.', started: DateTime(2026, 12, 1, 6), pinHash: 'h', pinSalt: 's');
+        ..shift = Shift(user: 'JWL166', name: 'Ravi K.', started: DateTime.now(), pinHash: 'h', pinSalt: 's'); // a fixed past date made every route redirect to End shift
       await store.savePrefs('JWL166', const UserPrefs(onboarded: true, tipsSeen: true));
       final epicor = EpicorClient(store);
-      final repo = MockRepo()..role = role;
+      final repo = MockRepo(samples: samples)..role = role;
       final session = SessionBloc(store, epicor);
       final router = buildRouter(session, repo);
       await tester.pumpWidget(MultiRepositoryProvider(
@@ -94,6 +143,7 @@ void main() {
       ));
       final bad = <String>[];
       for (final r in routes) {
+        if (!samples && r.startsWith('/task/')) continue; // sample task ids don't exist without samples
         router.go(r);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));

@@ -354,7 +354,9 @@ class _UnlockScreenState extends State<UnlockScreen> {
   @override
   Widget build(BuildContext context) {
     final misses = context.select((SessionBloc b) => b.state.wrongPins);
-    final error = misses == 0 ? null : misses >= 5 ? 'Too many tries. Switch user and log in again.' : 'Wrong PIN. Try again.';
+    // At SessionStore.maxPinTries the shift ends and the router goes to Log in.
+    final left = SessionStore.maxPinTries - misses;
+    final error = misses == 0 ? null : 'Wrong PIN. $left ${left == 1 ? 'try' : 'tries'} left before you must log in again.';
     final store = context.read<SessionStore>();
     final s = store.shift!;
     final e = store.enrolment!;

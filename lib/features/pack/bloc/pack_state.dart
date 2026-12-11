@@ -15,7 +15,7 @@ class PackState extends Equatable {
   final Pack? pack;
   final List<Rec> assigned; // VSApp_AssignedPacks, one per pack
   final List<String> reasons;
-  final Map<int, int> ship; // line index → qty to ship now
+  final Map<int, num> ship; // line index → qty to ship now
   final int? selected;
   final bool loading, busy;
   final String? error;
@@ -24,7 +24,7 @@ class PackState extends Equatable {
   int get doneCount => done?.n ?? 0;
 
   static const _keep = Object();
-  PackState copyWith({Map<int, int>? ship, Object? selected = _keep, bool? busy, Object? error = _keep}) => PackState(
+  PackState copyWith({Map<int, num>? ship, Object? selected = _keep, bool? busy, Object? error = _keep}) => PackState(
         id: id,
         pack: pack,
         assigned: assigned,

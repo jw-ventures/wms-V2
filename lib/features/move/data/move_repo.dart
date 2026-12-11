@@ -218,17 +218,23 @@ class MoveRepo {
     if (chk.isEmpty) throw const EpicorError('Epicor could not check the ex-bond document. Try again.');
     if (asStr(chk.first['UD21_Character03']) != p['boe']) throw EpicorError("Ex-bond document ${p['doc']} doesn't belong to in-bond BOE ${p['boe']}.");
     final pcid = p['pcid'] as String, to = p['to'] as String;
-    await _epicor.post('/api/v1/Erp.BO.InvTransferSvc/CommitTransfer', {
-      'ds': {
-        'InvTrans': [
-          {
-            'Company': _co, 'TranDate': p['date'], 'FromWarehouseCode': p['whse'], 'ToWarehouseCode': await warehouse(to), 'FromBinNum': p['bin'], 'ToBinNum': to,
-            'Plant': _plant, 'Plant2': _plant, 'TranReference': p['doc'], 'FromPlant': _plant, 'FromPlantTracking': true, 'ToPlant': _plant, 'ToPlantTracking': true,
-            'TransferQty': 1, 'PCID': pcid, 'Source': 'STK-STK', 'SysRowID': _zero, 'RowMod': 'A',
-          },
-        ],
-      },
-    });
+    final toWhse = await warehouse(to);
+    // On a retry the move may already be done and only the ex-bond stamp
+    // failed: don't move the pallet again (issue #2).
+    final there = await _baq('VS_CheckWhsQtyAvail', {'VS_WHS': toWhse, 'VS_BIN': to, 'VS_Plant': _plant, 'VS_PCID': pcid});
+    if (there.isEmpty || asNum(there.first['PartBin_OnhandQty']) <= 0) {
+      await _epicor.post('/api/v1/Erp.BO.InvTransferSvc/CommitTransfer', {
+        'ds': {
+          'InvTrans': [
+            {
+              'Company': _co, 'TranDate': p['date'], 'FromWarehouseCode': p['whse'], 'ToWarehouseCode': toWhse, 'FromBinNum': p['bin'], 'ToBinNum': to,
+              'Plant': _plant, 'Plant2': _plant, 'TranReference': p['doc'], 'FromPlant': _plant, 'FromPlantTracking': true, 'ToPlant': _plant, 'ToPlantTracking': true,
+              'TransferQty': 1, 'PCID': pcid, 'Source': 'STK-STK', 'SysRowID': _zero, 'RowMod': 'A',
+            },
+          ],
+        },
+      });
+    }
     // Stamp the ex-bond document on the part transaction Epicor just wrote.
     final tran = (await _baq('VSApp_GetPCIDTranDetails', {'pr_PCID': pcid, 'pr_Plant': _plant})).firstOrNull ?? (throw EpicorError('Moved $pcid, but Epicor has no transaction to mark ex-bond. Tell your supervisor.'));
     await _epicor.patch('/api/v1/BaqSvc/VSApp_UpdatePartTran($_co)', {

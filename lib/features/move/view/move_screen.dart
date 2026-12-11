@@ -112,8 +112,7 @@ class _MoveStockScreenState extends State<MoveStockScreen> {
       ]),
       if (l != null) ...[
         const SizedBox(height: 16),
-        // ponytail: whole units only (QtyStepper is int); fractional on-hand moves need a typed qty.
-        QtyStepper(value: s.qty.floor(), uom: l.dim.isEmpty ? 'EA' : l.dim, max: l.onHand.floor(), onChanged: (q) => bloc.add(MoveQtyChanged(q))),
+        DecimalQtyStepper(value: s.qty, uom: l.dim.isEmpty ? 'EA' : l.dim, max: l.onHand, onChanged: (q) => bloc.add(MoveQtyChanged(q))),
       ],
     ];
   }
@@ -129,7 +128,7 @@ class _MoveStockScreenState extends State<MoveStockScreen> {
         const SizedBox(height: 12),
         Text('${item.part}${item.lot.isEmpty ? '' : ' · Lot ${item.lot}'} · of ${item.qty}', style: T.monoSmall),
         const SizedBox(height: 6),
-        QtyStepper(value: s.moves[i].floor(), uom: item.uom.isEmpty ? 'EA' : item.uom, max: item.qty.floor(), onChanged: (q) => bloc.add(MoveQtyChanged(q, index: i))),
+        DecimalQtyStepper(value: s.moves[i], uom: item.uom.isEmpty ? 'EA' : item.uom, max: item.qty, onChanged: (q) => bloc.add(MoveQtyChanged(q, index: i))),
       ],
     ];
   }

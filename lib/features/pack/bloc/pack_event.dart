@@ -26,7 +26,7 @@ final class PackLineSelected extends PackEvent {
 /// Ship qty for the selected line.
 final class PackQtyChanged extends PackEvent {
   const PackQtyChanged(this.qty);
-  final int qty;
+  final num qty;
 }
 
 /// Save the ship lines (CustShip ShipDtls).

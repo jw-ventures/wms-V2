@@ -85,6 +85,11 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
     super.initState();
     _retry;
     WidgetsBinding.instance.addObserver(this);
+    // The Epicor session died and a silent sign-in failed: lock, so the PIN
+    // unlock signs in again or the worker switches user (issue #3).
+    widget.epicor.onSignedOut = () {
+      if (widget.store.shift?.pinHash != null) _session.add(const LockRequested());
+    };
     final u = widget.store.shift?.user;
     if (u != null) _repo.role = Role.values.byName(widget.store.prefs(u).role);
   }
@@ -277,7 +282,7 @@ class _Shell extends StatelessWidget {
       bottomNavigationBar: NavBar(
         role: repo.role,
         index: nav,
-        badge: MockRepo.alerts.length,
+        badge: repo.samples ? MockRepo.alerts.length : 0, // no sample alerts in the app (issue #9)
         onTap: (i) => i == 2 ? context.push('/scan') : shell.goBranch(i < 2 ? i : i - 1, initialLocation: i == nav),
       ),
     );

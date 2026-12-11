@@ -113,10 +113,16 @@ void main() {
     const pallet = BondedPallet('P-7', 'X', 'd', 'BND', 'BND-1', 20, 'V');
 
     test('ex-bond: check BOE, transfer, stamp the part transaction', () async {
+      gets['VS_CheckWhsQtyAvail'] = {'value': []}; // pallet not in the target bin yet
       await MoveRepo(e, store).post(MoveRepo.exBondJob(boe, pallet, 'FG-1'));
-      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'CommitTransfer', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
+      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'VS_CheckWhsQtyAvail', 'CommitTransfer', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
       final patch = verify(() => e.patch(any(), captureAny())).captured.single as Map;
       expect((patch['PartTran_VS_ExBondBOE_c'], patch['PartTran_TranNum']), ('DOC-1', 9));
+    });
+
+    test('ex-bond retry: pallet already in the target bin is not moved again, only stamped (#2)', () async {
+      await MoveRepo(e, store).post(MoveRepo.exBondJob(boe, pallet, 'FG-1'));
+      expect(calls, ['VSApp_CheckExBOE', 'VSApp_GetWarehouseCode', 'VS_CheckWhsQtyAvail', 'VSApp_GetPCIDTranDetails', 'PATCH VSApp_UpdatePartTran']);
     });
 
     test('ex-bond: a document from another BOE is refused before moving', () async {
@@ -157,7 +163,7 @@ void main() {
     }
 
     test('put-away sample: scan pallet, scan bin → done, mock line marked', () async {
-      final mock = MockRepo();
+      final mock = MockRepo(samples: true);
       final b = PutAwayBloc(mock);
       final s = await run<PutAwayState>(b, [const PutAwayGrnOpened('PA-2231'), const PutAwayScanned('p-00412'), const PutAwayScanned('C2-A-11-C')]);
       expect(s.done, {'P-00412'});
@@ -169,7 +175,7 @@ void main() {
 
     test('put-away real: a refused job shows Epicor\'s message and the pallet stays open', () async {
       final q = OfflineQueue(QueueDb(NativeDatabase.memory()), {'putaway': (_) async => throw const EpicorError('Bin is locked')});
-      final b = PutAwayBloc(MockRepo(), repo: PutAwayRepo(e, store), queue: q);
+      final b = PutAwayBloc(MockRepo(samples: true), repo: PutAwayRepo(e, store), queue: q);
       when(() => e.get(any(that: contains('VSApp_PutawayDetails')))).thenAnswer((_) async => {'value': [{'MtlQueue_PCID': 'P-1', 'MtlQueue_ToBinNum': 'B-1'}]});
       final s = await run<PutAwayState>(b, [const PutAwayGrnOpened('GRN-1'), const PutAwayScanned('P-1'), const PutAwayScanned('B-2')]);
       expect(s.done, isEmpty);

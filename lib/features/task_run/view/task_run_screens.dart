@@ -92,11 +92,12 @@ class TaskRunScreen extends StatelessWidget {
                     ),
                     if (s.step == RunStep.qty) ...[
                       const SizedBox(height: 16),
-                      QtyStepper(value: s.qty, uom: l.uom, onChanged: (q) => bloc.add(QtyChanged(q))),
-                      if (!bloc.blind && s.qty != l.asked)
+                      // A pick can't exceed what Epicor asked for (issue #5); a count is blind.
+                      QtyStepper(value: s.qty, uom: l.uom, max: bloc.blind ? null : l.asked, onChanged: (q) => bloc.add(QtyChanged(q))),
+                      if (!bloc.blind && s.qty < l.asked)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
-                          child: Text(s.qty < l.asked ? 'Only ${s.qty}? The rest will be reported short.' : 'More than asked. Check the order.', style: T.body.copyWith(color: C.danger)),
+                          child: Text('Only ${s.qty}? The rest will be reported short.', style: T.body.copyWith(color: C.danger)),
                         ),
                     ],
                   ],
