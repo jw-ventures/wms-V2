@@ -48,3 +48,12 @@ class EpicorError implements Exception {
 }
 
 String friendly(Object e) => e is EpicorError ? e.message : 'Something went wrong. Try again.';
+
+/// UpdateExt with continueProcessingOnError answers HTTP 200 and lists row
+/// errors in the body. Throws the first one so the job isn't taken as saved.
+void checkUpdateExt(Object? r, {String what = 'this', String? detail}) {
+  if (r is Map && r['parameters']?['errorsOccurred'] == true) {
+    final err = (r['returnObj']?['BOUpdError'] as List?)?.firstOrNull;
+    throw EpicorError('${err?['ErrorText'] ?? 'Epicor did not save $what.'}', detail: detail);
+  }
+}

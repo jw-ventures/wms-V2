@@ -63,6 +63,19 @@ void main() {
       expect(calls, ['POST UpdateExt']);
     });
 
+    test('post: UpdateExt row errors in the body fail the job instead of passing silently (#6)', () async {
+      when(() => e.post(any(that: endsWith('UpdateExt')), any())).thenAnswer((_) async => {
+            'parameters': {'errorsOccurred': true},
+            'returnObj': {
+              'BOUpdError': [
+                {'ErrorText': 'Gate entry is closed'},
+              ],
+            },
+          });
+      await expectLater(GateRepo(e, _store()).post(GateRepo.job(pass, GateAction.accept, company: 'JWL', user: 'U1')),
+          throwsA(isA<EpicorError>().having((x) => x.message, 'message', 'Gate entry is closed')));
+    });
+
     test('post: a failed head with no UD16 row stops before UpdateExt', () async {
       when(() => e.post(any(that: endsWith('UD16s')), any())).thenThrow(const EpicorError('bad'));
       when(() => e.get(any())).thenAnswer((_) async => {'value': []});

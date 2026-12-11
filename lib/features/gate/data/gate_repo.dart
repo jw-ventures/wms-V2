@@ -119,10 +119,12 @@ class GateRepo {
     } on EpicorError catch (e) {
       if (e.offline || await _existing(p['gateNo'] as String) == null) rethrow;
     }
-    await _epicor.post('/api/v1/Ice.BO.UD16Svc/UpdateExt', {
+    // Row errors come back in the body with HTTP 200 (issue #6).
+    final r = await _epicor.post('/api/v1/Ice.BO.UD16Svc/UpdateExt', {
       'ds': {'UD16': [p['row']], 'UD16Attch': [], 'ExtensionTables': []},
       'continueProcessingOnError': true,
       'rollbackParentOnChildError': true,
     });
+    checkUpdateExt(r, what: 'this gate entry', detail: 'UD16 UpdateExt');
   }
 }
