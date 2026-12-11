@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:pointycastle/digests/sha256.dart';
+import 'dart:typed_data';
+
+import 'package:pointycastle/export.dart';
 
 /// Everything the device remembers, in Android encrypted storage.
 /// Loaded once at start so the router can read it synchronously.
@@ -42,10 +44,27 @@ class SessionStore {
 
   Future<void> setPin(String pin) async {
     final salt = base64.encode(List.generate(16, (_) => Random.secure().nextInt(256)));
-    await startShift(shift!.copyWith(pinSalt: salt, pinHash: _hash(pin, salt)));
+    await startShift(shift!.copyWith(pinSalt: salt, pinHash: _hash(pin, salt), pinMisses: 0));
   }
 
-  bool checkPin(String pin) => shift?.pinHash != null && _hash(pin, shift!.pinSalt!) == shift!.pinHash;
+  bool checkPin(String pin) {
+    final h = shift?.pinHash, salt = shift?.pinSalt;
+    if (h == null || salt == null) return false;
+    return h.startsWith(_kdfTag) ? _hash(pin, salt) == h : _legacyHash(pin, salt) == h;
+  }
+
+  /// Wrong PINs since the PIN was set or last entered right. Kept with the
+  /// shift so a restart doesn't reset it; at [maxPinTries] the shift ends.
+  static const maxPinTries = 5;
+  Future<int> missPin() async {
+    final n = (shift?.pinMisses ?? 0) + 1;
+    await startShift(shift!.copyWith(pinMisses: n));
+    return n;
+  }
+
+  Future<void> clearPinMisses() async {
+    if ((shift?.pinMisses ?? 0) != 0) await startShift(shift!.copyWith(pinMisses: 0));
+  }
 
   Future<void> endShift() async {
     shift = null;
@@ -60,8 +79,15 @@ class SessionStore {
     await _s.write(key: 'prefs', value: jsonEncode(_prefs.map((k, v) => MapEntry(k, v.toJson()))));
   }
 
-  static String _hash(String pin, String salt) =>
-      base64.encode(SHA256Digest().process(utf8.encode('$salt:$pin')));
+  /// PBKDF2-HMAC-SHA256, so a copied store can't be brute-forced in a blink.
+  static const _kdfTag = 'pbkdf2-sha256\$20000\$';
+  static String _hash(String pin, String salt) {
+    final kdf = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))..init(Pbkdf2Parameters(Uint8List.fromList(utf8.encode(salt)), 20000, 32));
+    return '$_kdfTag${base64.encode(kdf.process(Uint8List.fromList(utf8.encode(pin))))}';
+  }
+
+  /// Hash used before 2.0.1; still checked so a shift in progress keeps its PIN.
+  static String _legacyHash(String pin, String salt) => base64.encode(SHA256Digest().process(utf8.encode('$salt:$pin')));
 }
 
 /// What the IT setup QR fills in (design screens 01–02).
@@ -93,7 +119,7 @@ class Enrolment {
 }
 
 class Shift {
-  const Shift({required this.user, required this.name, required this.started, this.pinHash, this.pinSalt});
+  const Shift({required this.user, required this.name, required this.started, this.pinHash, this.pinSalt, this.pinMisses = 0});
   final String user, name;
   final DateTime started; // the start time the worker picked (default: login time)
 
@@ -102,14 +128,15 @@ class Shift {
   DateTime get ends => started.add(length);
   bool get over => DateTime.now().isAfter(ends);
   final String? pinHash, pinSalt;
+  final int pinMisses;
 
-  Shift copyWith({DateTime? started, String? pinHash, String? pinSalt}) =>
-      Shift(user: user, name: name, started: started ?? this.started, pinHash: pinHash ?? this.pinHash, pinSalt: pinSalt ?? this.pinSalt);
-  Map<String, dynamic> toJson() => {'user': user, 'name': name, 'started': started.toIso8601String(), 'pinHash': pinHash, 'pinSalt': pinSalt};
+  Shift copyWith({DateTime? started, String? pinHash, String? pinSalt, int? pinMisses}) => Shift(
+      user: user, name: name, started: started ?? this.started, pinHash: pinHash ?? this.pinHash, pinSalt: pinSalt ?? this.pinSalt, pinMisses: pinMisses ?? this.pinMisses);
+  Map<String, dynamic> toJson() => {'user': user, 'name': name, 'started': started.toIso8601String(), 'pinHash': pinHash, 'pinSalt': pinSalt, 'pinMisses': pinMisses};
   static Shift? tryParse(String? s) {
     if (s == null) return null;
     final j = jsonDecode(s) as Map;
-    return Shift(user: j['user'], name: j['name'], started: DateTime.parse(j['started']), pinHash: j['pinHash'], pinSalt: j['pinSalt']);
+    return Shift(user: j['user'], name: j['name'], started: DateTime.parse(j['started']), pinHash: j['pinHash'], pinSalt: j['pinSalt'], pinMisses: (j['pinMisses'] as int?) ?? 0);
   }
 }
 
