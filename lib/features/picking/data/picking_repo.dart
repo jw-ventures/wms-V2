@@ -121,6 +121,10 @@ class PickingRepo {
   /// business-rule stop; network errors come through as `offline` so the
   /// queue keeps the job.
   Future<void> post(Map<String, dynamic> p) async {
+    final asked = p['asked'] as num?;
+    if (asked != null && ((p['qty'] as num?) ?? 0) > asked) {
+      throw EpicorError('Picked ${p['qty']} but only $asked was asked for. Put the extra back and pick again.');
+    }
     if (p['group'] == true) return _postGroup(p);
     const svc = '/api/v1/Erp.BO.IssueReturnSvc';
     final rowId = p['rowId'] as String;

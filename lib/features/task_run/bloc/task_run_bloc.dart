@@ -14,7 +14,7 @@ class TaskRunBloc extends Bloc<TaskRunEvent, RunState> {
     on<ItemScanned>(_scan);
     on<SuggestedBinUsed>((e, emit) => emit(state.copy(step: RunStep.item, clearWrong: true)));
     on<ErrorDismissed>((e, emit) => emit(state.copy(clearWrong: true)));
-    on<QtyChanged>((e, emit) => emit(state.copy(qty: e.qty)));
+    on<QtyChanged>((e, emit) => emit(state.copy(qty: blind || e.qty <= current.asked ? e.qty : current.asked)));
     on<QtyConfirmed>(_confirm);
     on<LineSkipped>((e, emit) {
       current.skipped = true;
@@ -52,7 +52,8 @@ class TaskRunBloc extends Bloc<TaskRunEvent, RunState> {
           emit(state.copy(wrong: code));
         }
       case RunStep.qty:
-        if (code == current.part.toUpperCase()) emit(state.copy(qty: state.qty + 1)); // each extra scan counts one
+        // Each extra scan counts one, never past the asked qty on a pick (issue #5).
+        if (code == current.part.toUpperCase() && (blind || state.qty < current.asked)) emit(state.copy(qty: state.qty + 1));
     }
   }
 
