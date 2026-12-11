@@ -388,6 +388,9 @@ class ReceivingRepo {
         ],
       }),
     });
+    try {
+      await f.delete(); // uploaded; the device copy is no longer needed (issue #11)
+    } on FileSystemException {/* best effort */}
   }
 
   static const _zero = '00000000-0000-0000-0000-000000000000';

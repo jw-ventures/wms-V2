@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/epicor/epicor_crypto.dart';
+import 'package:jwl_wms/core/media.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
 import 'package:jwl_wms/features/enrol/bloc/enrol_bloc.dart';
@@ -79,6 +81,16 @@ void main() {
     await store.setPin('5678');
     expect(store.shift!.pinHash, startsWith('pbkdf2-sha256'));
     expect(store.checkPin('5678'), isTrue);
+  });
+
+  test('a camera photo is moved out of the cache into the app folder (#11)', () async {
+    final tmp = await Directory.systemTemp.createTemp('proof');
+    final cached = await File('${tmp.path}/cache_123.jpg').writeAsBytes([1, 2, 3]);
+    final kept = await keepProof(cached.path, Directory('${tmp.path}/docs'));
+    expect(kept, contains('/docs/proof/'));
+    expect(await File(kept).readAsBytes(), [1, 2, 3]);
+    expect(cached.existsSync(), isFalse);
+    await tmp.delete(recursive: true);
   });
 
   test('role from Epicor security groups via the team-edited map: highest wins, none = worker', () {
