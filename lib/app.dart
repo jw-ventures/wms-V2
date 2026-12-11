@@ -85,6 +85,11 @@ class _WmsAppState extends State<WmsApp> with WidgetsBindingObserver {
     super.initState();
     _retry;
     WidgetsBinding.instance.addObserver(this);
+    // The Epicor session died and a silent sign-in failed: lock, so the PIN
+    // unlock signs in again or the worker switches user (issue #3).
+    widget.epicor.onSignedOut = () {
+      if (widget.store.shift?.pinHash != null) _session.add(const LockRequested());
+    };
     final u = widget.store.shift?.user;
     if (u != null) _repo.role = Role.values.byName(widget.store.prefs(u).role);
   }

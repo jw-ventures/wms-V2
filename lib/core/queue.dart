@@ -61,9 +61,9 @@ class OfflineQueue extends ChangeNotifier {
           await handlers[j.kind]!(jsonDecode(j.payload) as Map<String, dynamic>);
           await (db.delete(db.jobs)..where((x) => x.id.equals(j.id))).go();
         } on EpicorError catch (e) {
-          if (e.offline) {
+          if (e.offline || e.signedOut) {
             await _bump(j, e.message, 'pending');
-            break; // still offline: keep order, try again later
+            break; // offline or signed out: keep order, try again once back (issue #3)
           }
           await _bump(j, e.message, 'failed');
         } catch (e) {
