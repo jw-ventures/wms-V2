@@ -7,6 +7,7 @@ import 'package:jwl_wms/core/epicor/epicor_client.dart';
 import 'package:jwl_wms/core/epicor/epicor_crypto.dart';
 import 'package:jwl_wms/core/session_store.dart';
 import 'package:jwl_wms/features/auth/bloc/session_bloc.dart';
+import 'package:jwl_wms/features/enrol/bloc/enrol_bloc.dart';
 import 'package:pointycastle/digests/sha256.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,6 +25,15 @@ void main() {
     expect(Enrolment.tryParse(jsonEncode({'server': 'http://x', 'company': 'JWL', 'plant': 'P'})), isNull); // not https
     expect(Enrolment.tryParse(jsonEncode({'server': 'https://x', 'company': 'JWL', 'plant': ''})), isNull);
     expect(Enrolment.tryParse('C3-B-32-B'), isNull); // a bin label, not a setup code
+  });
+
+  test('setup QR for an unknown server is refused; a known one is accepted (#7)', () async {
+    final bloc = EnrolBloc(SessionStore(_Storage()), _Epicor());
+    bloc.add(QrScanned(jsonEncode({'server': 'https://evil.example/e11live2100', 'company': 'JWL', 'plant': 'P'})));
+    expect((await bloc.stream.first).error, contains('evil.example'));
+    bloc.add(QrScanned(jsonEncode({'server': '${epicorServers['Live']}/', 'company': 'JWL', 'plant': 'P'})));
+    expect((await bloc.stream.first).pending?.server, epicorServers['Live']);
+    await bloc.close();
   });
 
   test('PIN is stored salted and hashed, and only the right PIN unlocks', () async {

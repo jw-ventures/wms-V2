@@ -36,6 +36,9 @@ class EnrolBloc extends Bloc<EnrolEvent, EnrolState> {
   void _qr(QrScanned ev, Emitter<EnrolState> emit) {
     final e = Enrolment.tryParse(ev.raw.trim());
     if (e == null) return emit(state.copy(error: "That isn't a JWL setup code. Ask IT for the plant's QR."));
+    // Only the known Epicor servers: a fake QR must not send workers'
+    // passwords to another host (issue #7).
+    if (!epicorServers.values.contains(e.server)) return emit(state.copy(error: "That setup code points to a server this app doesn't know (${e.host}). Ask IT."));
     emit(state.copy(pending: Enrolment(server: e.server, company: e.company, plant: e.plant, plantName: e.plantName, site: e.site, deviceId: _deviceId())));
   }
 
